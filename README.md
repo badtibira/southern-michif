@@ -24,6 +24,10 @@ This repository also has a folder for each of 315 languages or language groups o
 
 [`directory`](directory/) holds the master list behind it: 1,293 nations and peoples, the languages matched to each, where the list comes from and what it leaves out. The language matches are a first draft, and many have not been checked against a second source. Language names, codes and families come from [Glottolog](https://glottolog.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+## Website
+
+[`website`](website/) holds the code for the languages site this database is meant for. It is not online yet. See [`website/README.txt`](website/README.txt) for how it works and what is left out of this copy.
+
 ## Sources and credit
 
 This section is about the Michif database.

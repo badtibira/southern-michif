@@ -1,0 +1,19 @@
+/* Every color on the site is set here. All of them come from the Phenom logo. */
+:root {
+  --navy: #283891;      /* letters: text, buttons */
+  --ink: #1b2663;       /* darker navy for reading */
+  --sky: #43baeb;       /* outlines: highlights */
+  --sky-pale: #e3f5fd;
+  --tan: #ae8f76;       /* wings: lines and tags */
+  --tan-dark: #6f5642;
+  --tan-pale: #f4efeb;  /* page background */
+  --white: #ffffff;
+
+  /* The flowing waves, back to front. */
+  --wave-1: #e6dcd4;
+  --wave-2: #bda38f;
+  --wave-3: #ae8f76;
+  --wave-4: #9bdaf5;
+  --wave-5: #43baeb;
+  --wave-6: #283891;
+}

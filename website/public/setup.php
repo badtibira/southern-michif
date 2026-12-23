@@ -1,0 +1,58 @@
+<?php
+declare(strict_types=1);
+
+// Run once after filling in private/config.php: makes the tables, loads the starting
+// directory and creates the first admin. It refuses to run again once an admin exists.
+
+require __DIR__ . '/../private/bootstrap.php';
+require __DIR__ . '/../private/import.php';
+require __DIR__ . '/../private/nations.php';
+require __DIR__ . '/../private/pages/layout.php';
+
+startSession();
+$message = '';
+$done = false;
+try {
+    $key = (string)config('setup_key');
+    $ready = value("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'users'")
+        && value('SELECT COUNT(*) FROM users WHERE is_admin = 1');
+    if ($ready) {
+        $message = 'Setup is already finished. Delete setup.php from the server.';
+        $done = true;
+    } elseif (strlen($key) < 12) {
+        $message = 'First put a setup key of at least 12 characters in private/config.php.';
+        $done = true;
+    } elseif (posted()) {
+        $email = strtolower(input('email'));
+        $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+        if (!hash_equals($key, is_string($_POST['setup_key'] ?? null) ? $_POST['setup_key'] : '')) {
+            sleep(2);
+            $message = 'That setup key does not match private/config.php.';
+        } elseif (!preg_match('/^[a-z0-9_-]{3,30}$/', strtolower(input('handle', 30))) || input('display_name', 80) === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $message = 'Check the name, profile address and email.';
+        } elseif (!$message = passwordProblem($password)) {
+            set_time_limit(300);
+            foreach (array_filter(array_map('trim', explode(';', preg_replace('/^--.*$/m', '', (string)file_get_contents(__DIR__ . '/../private/schema.sql'))))) as $sql) {
+                db()->exec($sql);
+            }
+            db()->beginTransaction();
+            $rows = importDirectory(__DIR__ . '/../private/seed/directory.csv');
+            $words = importWords(__DIR__ . '/../private/seed/michif.json');
+            run('INSERT INTO users (handle, display_name, email, password_hash, is_admin) VALUES (?, ?, ?, ?, 1)', [strtolower(input('handle', 30)), input('display_name', 80), $email, password_hash($password, PASSWORD_DEFAULT)]);
+            db()->commit();
+            $message = "Finished: $rows directory rows and $words words loaded. Now delete setup.php from the server, then sign in.";
+            $done = true;
+        }
+    }
+} catch (Throwable $x) {
+    error_log((string)$x);
+    $message = 'The database could not be reached or set up. Check the details in private/config.php.';
+    $done = true;
+}
+$form = $done ? '<p><a href="index.php">Open the site</a></p>' : '<form method="post" class="short">' . token()
+    . field('setup_key', 'Setup key from private/config.php', '', 'type="password" required') . field('display_name', 'Your name', input('display_name', 80), 'required')
+    . field('handle', 'Profile address', input('handle', 30), 'required', 'Letters, numbers, dashes and underscores.') . field('email', 'Email', input('email'), 'type="email" required')
+    . field('password', 'Password', '', 'type="password" required minlength="10" autocomplete="new-password"', 'At least 10 characters.') . '<button class="go">Set up the site</button></form>';
+echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Set up</title>'
+    . '<link rel="stylesheet" href="assets/materialize.min.css"><link rel="stylesheet" href="assets/oona.min.css"><link rel="stylesheet" href="assets/colors.css"><link rel="stylesheet" href="assets/native.css">'
+    . '<body class="page-home"><main class="container"><section class="sheet"><h1>Set up the language database</h1>' . ($message ? '<p class="notice">' . e($message) . '</p>' : '') . $form . '</section></main>';
