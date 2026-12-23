@@ -18,7 +18,13 @@ Southern Michif is also called Heritage Michif or Michif-Cree. Northern Michif a
 
 It currently holds 26 words.
 
+## Navajo (Diné)
+
+This branch also has a starter file for Navajo, `Navajo database.xlsx`. Navajo is also called Diné bizaad. It is a separate language, not a form of Michif, and the Dene languages of Canada and Alaska are related but separate from it. The file follows the Michif layout, without the Comparison sheet, which can be added once there are sources to compare. No words have been added yet.
+
 ## Sources and credit
+
+This section is about the Michif database.
 
 This is an index, not a copy of any dictionary. Meanings are in our own words, single word forms are cited to the source they come from, and entries link back to those sources. No publisher has given permission for bulk copying.
 
