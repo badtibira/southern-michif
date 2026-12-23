@@ -18,7 +18,15 @@ Southern Michif is also called Heritage Michif or Michif-Cree. Northern Michif a
 
 It currently holds 26 words.
 
+## All languages
+
+This repository also has a folder for each of 315 languages or language groups of the United States, Canada and Mexico, in [`languages`](languages/). Each has an empty database that follows the Michif layout, without the Comparison sheet, ready for words to be added.
+
+[`directory`](directory/) holds the master list behind it: 1,293 nations and peoples, the languages matched to each, where the list comes from and what it leaves out. The language matches are a first draft, and many have not been checked against a second source. Language names, codes and families come from [Glottolog](https://glottolog.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Sources and credit
+
+This section is about the Michif database.
 
 This is an index, not a copy of any dictionary. Meanings are in our own words, single word forms are cited to the source they come from, and entries link back to those sources. No publisher has given permission for bulk copying.
 
