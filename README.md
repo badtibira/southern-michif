@@ -18,7 +18,13 @@ Southern Michif is also called Heritage Michif or Michif-Cree. Northern Michif a
 
 It currently holds 26 words.
 
+## Lakota and Cheyenne
+
+This branch also has a starter file for each of two other languages, `Lakota database.xlsx` and `Cheyenne database.xlsx`. They are separate languages, and neither is a form of Michif, so each has its own file. Both follow the Michif layout, without the Comparison sheet, which can be added once there are sources to compare. No words have been added yet.
+
 ## Sources and credit
+
+This section is about the Michif database.
 
 This is an index, not a copy of any dictionary. Meanings are in our own words, single word forms are cited to the source they come from, and entries link back to those sources. No publisher has given permission for bulk copying.
 
