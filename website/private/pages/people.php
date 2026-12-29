@@ -100,7 +100,7 @@ function page_profile(): array
     };
     $helping = $list('l.id IN (SELECT language_id FROM language_editors WHERE user_id = ?)', '');
     return [$u['display_name'], '<section class="sheet"><h1>' . e($u['display_name']) . '</h1>' . ($u['about'] ? '<p>' . nl2br(e($u['about'])) . '</p>' : '')
-        . ($mine ? '<p class="actions"><a class="cta" href="' . e(url('branch')) . '">Start a branch</a> <a class="cta" href="' . e(url('account')) . '">Edit profile</a> <a class="cta" href="' . e(url('twostep')) . '">Two-step sign-in</a> <a class="cta" href="' . e(url('family')) . '">Family tree</a></p>' : '')
+        . ($mine ? '<p class="actions"><a class="cta" href="' . e(url('branch')) . '">Start a branch</a> <a class="cta" href="' . e(url('account')) . '">Edit profile</a> <a class="cta" href="' . e(url('twostep')) . '">Two-step sign-in</a> <a class="cta" href="' . e(url('family')) . '">Family tree</a> <a class="cta" href="' . e(url('checks')) . '">Words to check</a></p>' : '')
         . (($nations = rows('SELECT n.id, n.name, p.role FROM nation_people p JOIN nations n ON n.id = p.nation_id WHERE ' . realNation('n.id') . ' AND p.user_id = ?' . ($mine ? '' : " AND p.role = 'keeper'") . ' ORDER BY n.name', [$u['id']]))
             ? '<h2>Nations</h2><ul class="plain">' . implode('', array_map(fn($n) => '<li>' . ucfirst($n['role']) . ' for ' . nationLink($n) . '</li>', $nations)) . '</ul>' : '')
         . '<h2>Branches</h2>' . $list('l.owner_id = ?', '<p>No branches yet.</p>') . ($helping ? '<h2>Helping with</h2>' . $helping : '') . '</section>'];

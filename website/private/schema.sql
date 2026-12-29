@@ -48,6 +48,16 @@ CREATE TABLE IF NOT EXISTS languages (
   iso_code VARCHAR(12) NOT NULL DEFAULT '',
   family VARCHAR(120) NOT NULL DEFAULT '',
   about TEXT NULL,
+  -- Details from Glottolog, for shared directory languages. The last three hold one entry on each line.
+  glottocode VARCHAR(12) NOT NULL DEFAULT '',
+  kind ENUM('','spoken','signed','contact','little_known') NOT NULL DEFAULT '',
+  region ENUM('','north','middle','caribbean','south') NOT NULL DEFAULT '',
+  countries VARCHAR(190) NOT NULL DEFAULT '',
+  place VARCHAR(120) NOT NULL DEFAULT '',
+  vitality TINYINT NULL,
+  other_names TEXT NULL,
+  dialects TEXT NULL,
+  books TEXT NULL,
   visibility ENUM('public','private') NOT NULL DEFAULT 'public',
   hidden_by_admin TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -94,25 +104,63 @@ CREATE TABLE IF NOT EXISTS meanings (
   meaning VARCHAR(190) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- by_sound = written the way linguists note sounds (IPA), not in a community's spelling.
+-- draft    = 0 shown, 1 waiting for a second person, 2 declined. Only 0 is ever shown to the public.
+-- word_key = the word with accents, marks and capitals removed, for searching. PHP's wordKey() makes it.
+-- last_by  = whoever last changed the word. checked_by = whoever approved it, always somebody else.
 CREATE TABLE IF NOT EXISTS words (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   language_id INT UNSIGNED NOT NULL,
   meaning_id INT UNSIGNED NOT NULL,
   word VARCHAR(190) NOT NULL,
+  word_key VARCHAR(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  by_sound TINYINT(1) NOT NULL DEFAULT 0,
+  draft TINYINT(1) NOT NULL DEFAULT 0,
   variety VARCHAR(120) NOT NULL DEFAULT '',
   speaker VARCHAR(190) NOT NULL DEFAULT '',
-  source VARCHAR(255) NOT NULL DEFAULT '',
+  source VARCHAR(500) NOT NULL DEFAULT '',
   source_place VARCHAR(190) NOT NULL DEFAULT '',
   source_url VARCHAR(500) NULL,
   reuse_terms ENUM('own','open','noncommercial','permission','ask','unknown') NOT NULL DEFAULT 'unknown',
   notes TEXT NULL,
   added_by INT UNSIGNED NULL,
+  last_by INT UNSIGNED NULL,
+  checked_by INT UNSIGNED NULL,
+  checked_at DATETIME NULL,
+  check_note VARCHAR(255) NOT NULL DEFAULT '',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY word_text (word),
   KEY language_meaning (language_id, meaning_id),
   FOREIGN KEY (language_id) REFERENCES languages(id) ON DELETE CASCADE,
+  KEY word_draft (draft, language_id),
   FOREIGN KEY (meaning_id) REFERENCES meanings(id),
+  FOREIGN KEY (last_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (checked_by) REFERENCES users(id) ON DELETE SET NULL,
   FOREIGN KEY (added_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- "This word or its credit is wrong." The word is marked as questioned until someone settles it.
+CREATE TABLE IF NOT EXISTS word_reports (
+  word_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  note VARCHAR(500) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (word_id, user_id),
+  FOREIGN KEY (word_id) REFERENCES words(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A tribe or language somebody says is missing. An admin adds or declines it.
+CREATE TABLE IF NOT EXISTS missing_places (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  kind ENUM('tribe','language') NOT NULL,
+  name VARCHAR(150) NOT NULL,
+  country VARCHAR(60) NOT NULL,
+  region VARCHAR(120) NOT NULL DEFAULT '',
+  source VARCHAR(500) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Slows down password guessing and sign-up spam.

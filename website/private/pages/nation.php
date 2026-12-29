@@ -23,11 +23,11 @@ function page_nation(): array
     }
 
     $args = [$id];
-    $languages = rows('SELECT ' . LANG_COLUMNS . ', (SELECT COUNT(*) FROM words w WHERE w.language_id = l.id) words FROM nation_languages nl JOIN languages l ON l.id = nl.language_id
+    $languages = rows('SELECT ' . LANG_COLUMNS . ', (SELECT COUNT(*) FROM words w WHERE w.language_id = l.id AND w.draft = 0) words FROM nation_languages nl JOIN languages l ON l.id = nl.language_id
                        ' . LANG_JOINS . ' WHERE nl.nation_id = ? AND ' . visible($args) . ' ORDER BY l.name', $args);
     $args = [$id];
     $branches = [];
-    foreach (rows('SELECT ' . LANG_COLUMNS . ', l.branched_from, (SELECT COUNT(*) FROM words w WHERE w.language_id = l.id) words FROM languages l
+    foreach (rows('SELECT ' . LANG_COLUMNS . ', l.branched_from, (SELECT COUNT(*) FROM words w WHERE w.language_id = l.id AND w.draft = 0) words FROM languages l
                    ' . LANG_JOINS . ' WHERE l.nation_id = ? AND ' . visible($args) . ' ORDER BY l.official DESC, l.name, l.id', $args) as $b) {
         $branches[$b['id']] = $b;
     }

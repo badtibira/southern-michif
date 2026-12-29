@@ -38,7 +38,7 @@ function layout(string $title, string $body, string $class = ''): string
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>$t | Native languages</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto+Mono">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono&amp;family=Noto+Sans&amp;family=Noto+Sans+Canadian+Aboriginal&amp;family=Noto+Sans+Cherokee&amp;family=Noto+Sans+Osage&amp;display=swap">
 <link rel="stylesheet" href="assets/materialize.min.css">
 <link rel="stylesheet" href="assets/oona.min.css">
 <link rel="stylesheet" href="assets/colors.css">
@@ -47,6 +47,7 @@ function layout(string $title, string $body, string $class = ''): string
 <script src="assets/curves.js" defer></script>
 <script src="assets/flow.js" defer></script>
 <script src="assets/record.js" defer></script>
+<script src="assets/letters.js" defer></script>
 </head>
 <body class="page-home">
 <canvas id="waves" aria-hidden="true"></canvas>
@@ -56,7 +57,7 @@ function layout(string $title, string $body, string $class = ''): string
 </header>
 <main id="main" class="container $class" tabindex="-1">$notice$body</main>
 <footer class="container">
-<p>Language names, codes and families come from <a href="https://glottolog.org">Glottolog</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Words belong to their speakers and sources.</p>
+<p>Language details come from <a href="https://glottolog.org">Glottolog 5.4</a> and words written by sound from the <a href="https://asjp.clld.org">ASJP Database 21</a>, both <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with changes. See <a href="index.php?p=sources">sources</a>. Other words belong to their speakers and sources.</p>
 <p>&copy; $year Phenom Technology</p>
 </footer>
 </body>
@@ -113,20 +114,48 @@ function problem(string $text): string
     return $text === '' ? '' : '<p class="notice bad" role="alert">' . e($text) . '</p>';
 }
 
+/** Words written by sound go between slashes, the way linguists mark them. */
+function written(array $w): string
+{
+    return $w['by_sound'] ? '/' . $w['word'] . '/' : $w['word'];
+}
+
+/** Who added and who checked a word. These come from the signed-in accounts, so nobody can type them in. */
+function checkedBy(array $w): string
+{
+    $out = !empty($w['checker']) ? ($w['adder'] ? 'Added by ' . $w['adder'] . ', checked by ' : 'Checked by ') . $w['checker'] : (!empty($w['handle']) ? 'In a personal branch, not checked' : '');
+    return ($out !== '' ? '<small>' . e($out) . '</small>' : '') . (!empty($w['questioned']) ? '<span class="tag">questioned</span>' : '');
+}
+
+/** Buttons for letters a keyboard may not have. assets/letters.js fills it in. */
+function letterPad(string $name, string $id = ''): string
+{
+    return '<details class="letters" data-for="' . e($id ?: 'f-' . $name) . '"><summary>Letters not on your keyboard</summary></details>';
+}
+
+/** A word's speaker, source and terms. */
+function credit(array $w): string
+{
+    $source = e($w['source'] ?: ($w['speaker'] ? '' : 'No source given'));
+    if ($w['source_url']) {
+        $source = '<a href="' . e($w['source_url']) . '" rel="noopener nofollow">' . ($source ?: 'Link') . '</a>';
+    }
+    return ($w['speaker'] ? e($w['speaker']) . '. ' : '') . $source . ($w['source_place'] ? ', ' . e($w['source_place']) : '') . '<small>' . e(REUSE[$w['reuse_terms']]) . '</small>';
+}
+
 function wordTable(array $words, bool $withLanguage, bool $canEdit = false): string
 {
-    $out = '<div class="scroll"><table class="words"><thead><tr><th>Word</th><th>Meaning</th>' . ($withLanguage ? '<th>Language</th>' : '')
-        . '<th>Speaker and source</th>' . ($canEdit ? '<th></th>' : '') . '</tr></thead><tbody>';
+    // When a whole list written by sound has one source, it is credited once above the list instead of on every row.
+    $lists = array_unique(array_map('credit', array_filter($words, fn($w) => $w['by_sound'])));
+    $once = !$withLanguage && count($lists) === 1 ? reset($lists) : '';
+    $out = ($once !== '' ? '<div class="credit">Words between slashes: ' . $once . '</div>' : '') . '<div class="scroll"><table class="words"><thead><tr><th>Word</th><th>Meaning</th>' . ($withLanguage ? '<th>Language</th>' : '')
+        . '<th>Speaker and source</th><th></th></tr></thead><tbody>';
     foreach ($words as $w) {
-        $source = e($w['source'] ?: 'No source given');
-        if ($w['source_url']) {
-            $source = '<a href="' . e($w['source_url']) . '" rel="noopener nofollow">' . $source . '</a>';
-        }
-        $out .= '<tr><td class="word">' . e($w['word']) . ($w['variety'] ? '<small>' . e($w['variety']) . '</small>' : '') . '</td><td>' . e($w['meaning']) . '</td>'
+        $credit = $w['by_sound'] && $once !== '' ? 'As above' : credit($w);
+        $out .= '<tr><td class="word">' . e(written($w)) . ($w['variety'] ? '<small>' . e($w['variety']) . '</small>' : '') . '</td><td>' . e($w['meaning']) . '</td>'
             . ($withLanguage ? '<td>' . langLink(['id' => $w['language_id']] + $w) . '</td>' : '')
-            . '<td>' . ($w['speaker'] ? e($w['speaker']) . '. ' : '') . $source . ($w['source_place'] ? ', ' . e($w['source_place']) : '')
-            . '<small>' . e(REUSE[$w['reuse_terms']]) . '</small>' . ($w['notes'] ? '<small>' . e($w['notes']) . '</small>' : '') . '</td>'
-            . ($canEdit ? '<td><a href="' . e(url('word', ['id' => $w['id']])) . '">Edit<span class="sr"> ' . e($w['word']) . '</span></a></td>' : '') . '</tr>';
+            . '<td>' . $credit . checkedBy($w) . ($w['notes'] ? '<small>' . e($w['notes']) . '</small>' : '') . '</td><td><a href="'
+            . e(url($canEdit ? 'word' : 'report', ['id' => $w['id']])) . '">' . ($canEdit ? 'Edit<span class="sr"> ' : 'Report<span class="sr"> a mistake in ') . e($w['word']) . '</span></a></td></tr>';
     }
     return $out . '</tbody></table></div>';
 }

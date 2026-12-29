@@ -11,6 +11,9 @@ header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
 header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self'; media-src 'self' blob:; font-src https://fonts.gstatic.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 
+const REGIONS = ['north' => 'United States, Canada and Arctic', 'middle' => 'Mexico and Central America', 'caribbean' => 'Caribbean', 'south' => 'South America'];
+const LANGUAGE_KINDS = ['signed' => 'Signed language', 'contact' => 'Contact language', 'little_known' => 'Known only from traces'];
+const VITALITY = [1 => 'Not endangered', 2 => 'Threatened', 3 => 'Fewer children are learning it', 4 => 'Spoken mostly by elders', 5 => 'Very few speakers left', 6 => 'Sleeping or awakening'];
 const REUSE = [
     'own'           => 'Shared by the speaker or their family',
     'open'          => 'Open license, credit the source',
@@ -21,6 +24,7 @@ const REUSE = [
 ];
 
 /** Columns and joins for showing who a language belongs to. */
+const WORD_CHECKS = '(SELECT COUNT(*) FROM word_reports r WHERE r.word_id = w.id) questioned, (SELECT a.display_name FROM users a WHERE a.id = w.added_by) adder, (SELECT c.display_name FROM users c WHERE c.id = w.checked_by) checker';
 const LANG_COLUMNS = 'l.id, l.name, l.visibility, l.hidden_by_admin, l.official, u.handle, u.display_name, n.name nation_name';
 const LANG_JOINS = 'LEFT JOIN users u ON u.id = l.owner_id LEFT JOIN nations n ON n.id = l.nation_id';
 
@@ -280,9 +284,28 @@ function canManage(array $l): bool
     return $me && ($me['is_admin'] || (int)$l['owner_id'] === (int)$me['id']);
 }
 
-/** Can add and change words. */
+/** A language in the shared directory, which belongs to no one person or nation. */
+function isShared(array $l): bool
+{
+    return !$l['official'] && !$l['owner_id'];
+}
+
+/**
+ * Can add and change words. In a shared language this means checking what others suggest:
+ * site admins, people chosen for the language, and staff of a confirmed nation that uses it.
+ */
 function canEdit(array $l): bool
 {
+    if (isShared($l) && me()) {
+        if (me()['practice']) {
+            return false;
+        }
+        foreach (rows('SELECT n.* FROM nations n JOIN nation_languages nl ON nl.nation_id = n.id JOIN nation_people p ON p.nation_id = n.id WHERE nl.language_id = ? AND p.user_id = ? AND n.practice = 0', [$l['id'], me()['id']]) as $n) {
+            if (isStaff($n)) {
+                return true;
+            }
+        }
+    }
     return canManage($l) || ($l['official'] && isStaff(nation((int)$l['nation_id']))) || (me() && value('SELECT 1 FROM language_editors WHERE language_id = ? AND user_id = ?', [$l['id'], me()['id']]));
 }
 

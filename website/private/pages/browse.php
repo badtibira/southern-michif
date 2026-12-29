@@ -10,13 +10,13 @@ function page_home(): array
 {
     $q = input('q', 100);
     $search = '<form method="get" action="index.php" class="search" role="search"><input type="hidden" name="p" value="home">'
-        . '<label for="q">A word, a meaning, a language or a tribe</label><div><input id="q" name="q" type="search" value="' . e($q) . '"><button class="go">Search</button></div></form>';
+        . '<label for="q">A word, a meaning, a language or a tribe</label><div><input id="q" name="q" type="search" value="' . e($q) . '"><button class="go">Search</button></div>' . letterPad('q', 'q') . '</form>';
 
     if ($q === '') {
         $n = row('SELECT (SELECT COUNT(*) FROM nations WHERE practice = 0) nations, (SELECT COUNT(*) FROM languages WHERE owner_id IS NULL AND official = 0 AND hidden_by_admin = 0) languages,
                   (SELECT COUNT(*) FROM languages WHERE (owner_id IS NOT NULL OR official = 1) AND visibility = \'public\' AND hidden_by_admin = 0 AND (nation_id IS NULL OR nation_id NOT IN (SELECT id FROM nations WHERE practice = 1)) AND (owner_id IS NULL OR owner_id NOT IN (SELECT id FROM users WHERE practice = 1))) branches');
         $args = [];
-        $words = value('SELECT COUNT(*) FROM words w JOIN languages l ON l.id = w.language_id WHERE ' . visible($args), $args);
+        $words = value('SELECT COUNT(*) FROM words w JOIN languages l ON l.id = w.language_id WHERE w.draft = 0 AND ' . visible($args), $args);
         $join = me() ? '<a class="cta" href="' . e(url('branch')) . '">Start a branch</a>' : '<a class="cta" href="' . e(url('signup')) . '">Create your profile</a>';
         return ['Search', '<section class="intro"><h1>Every tribe’s language, kept by the people who speak it.</h1>'
             . '<p class="lead">Look up a word, open a tribe’s section, or see what languages share.</p>' . $search . '</section>'
@@ -26,11 +26,12 @@ function page_home(): array
             . '<h2>Branch your own language</h2><p>Every tribe has its own section, with its languages under it. A branch goes under a tribe and is yours. You decide what goes in it, which languages belong under it, who can help, and whether anyone else can see it.</p><p>' . $join . '</p></section>', 'home'];
     }
 
+    $key = wordKey($q);
+    $args = [$key === '' ? '' : like($key), like($q)];
+    $words = rows('SELECT w.*, m.meaning, ' . WORD_CHECKS . ', ' . LANG_COLUMNS . ' , w.id FROM words w JOIN meanings m ON m.id = w.meaning_id JOIN languages l ON l.id = w.language_id
+                   ' . LANG_JOINS . ' WHERE (w.word_key LIKE ? OR m.meaning LIKE ?) AND w.draft = 0 AND ' . visible($args) . ' ORDER BY (w.word_key = ? OR m.meaning = ?) DESC, w.by_sound, m.meaning, l.name LIMIT 100', [...$args, $key, $q]);
     $args = [like($q), like($q)];
-    $words = rows('SELECT w.*, m.meaning, ' . LANG_COLUMNS . ' , w.id FROM words w JOIN meanings m ON m.id = w.meaning_id JOIN languages l ON l.id = w.language_id
-                   ' . LANG_JOINS . ' WHERE (w.word LIKE ? OR m.meaning LIKE ?) AND ' . visible($args) . ' ORDER BY m.meaning, l.name LIMIT 100', $args);
-    $args = [like($q)];
-    $langs = rows('SELECT ' . LANG_COLUMNS . ' FROM languages l ' . LANG_JOINS . ' WHERE l.name LIKE ? AND ' . visible($args) . ' ORDER BY l.name LIMIT 50', $args);
+    $langs = rows('SELECT ' . LANG_COLUMNS . ' FROM languages l ' . LANG_JOINS . ' WHERE (l.name LIKE ? OR l.other_names LIKE ?) AND ' . visible($args) . ' ORDER BY l.name LIMIT 50', $args);
     $nations = rows('SELECT * FROM nations WHERE name LIKE ? AND ' . realNation('id') . ' ORDER BY name LIMIT 50', [like($q)]);
 
     $out = '<section class="sheet"><h1>Search</h1>' . $search;
@@ -72,9 +73,13 @@ function pager(string $page, array $args, int $at, bool $more): string
         . ($more ? '<a href="' . e(url($page, $args + ['page' => $at + 1])) . '">Next</a>' : '') . '</p>';
 }
 
-function filterForm(string $page, string $q, string $label): string
+function filterForm(string $page, string $q, string $label, array $keep = []): string
 {
-    return '<form method="get" action="index.php" class="search"><input type="hidden" name="p" value="' . $page . '"><label for="q">' . $label . '</label><div><input id="q" name="q" type="search" value="' . e($q) . '"><button class="go">Filter</button></div></form>';
+    $kept = '';
+    foreach ($keep as $k => $v) {
+        $kept .= '<input type="hidden" name="' . e($k) . '" value="' . e($v) . '">';
+    }
+    return '<form method="get" action="index.php" class="search"><input type="hidden" name="p" value="' . $page . '">' . $kept . '<label for="q">' . $label . '</label><div><input id="q" name="q" type="search" value="' . e($q) . '"><button class="go">Filter</button></div></form>';
 }
 
 function page_nations(): array
@@ -82,7 +87,7 @@ function page_nations(): array
     $q = input('q', 100);
     $at = max(1, (int)input('page'));
     $found = rows('SELECT * FROM nations WHERE (name LIKE ? OR region LIKE ? OR country LIKE ?) AND ' . realNation('id') . ' ORDER BY name LIMIT 51 OFFSET ' . (($at - 1) * 50), [like($q), like($q), like($q)]);
-    return ['Tribes', '<section class="sheet"><h1>Tribes and nations</h1><p>Each tribe has its own section. The languages shown are a starting point, matched from reference lists. Some matches will be wrong, and people from each tribe know best.</p>'
+    return ['Tribes', '<section class="sheet"><h1>Tribes and nations</h1><p>Each tribe has its own section. The languages shown are a starting point, matched from reference lists. Some matches will be wrong, and people from each tribe know best. <a href="' . e(url('missing')) . '">Tell us about a missing tribe or language</a>.</p>'
         . filterForm('nations', $q, 'Name, state, province or country')
         . ($found ? nationList(array_slice($found, 0, 50)) : '<p>No tribe matches “' . e($q) . '”.</p>') . pager('nations', ['q' => $q], $at, count($found) > 50) . '</section>'];
 }
@@ -90,17 +95,23 @@ function page_nations(): array
 function page_languages(): array
 {
     $q = input('q', 100);
+    $region = isset(REGIONS[input('region')]) ? input('region') : '';
     $at = max(1, (int)input('page'));
-    $args = [like($q), like($q)];
-    $found = rows('SELECT ' . LANG_COLUMNS . ', l.family, (SELECT COUNT(*) FROM words w WHERE w.language_id = l.id) words FROM languages l ' . LANG_JOINS . '
-                   WHERE (l.name LIKE ? OR l.family LIKE ?) AND ' . visible($args) . ' ORDER BY l.name, l.id LIMIT 61 OFFSET ' . (($at - 1) * 60), $args);
+    $args = [like($q), like($q), like($q), $region, $region];
+    $found = rows('SELECT ' . LANG_COLUMNS . ', l.family, (SELECT COUNT(*) FROM words w WHERE w.language_id = l.id AND w.draft = 0) words FROM languages l ' . LANG_JOINS . '
+                   WHERE (l.name LIKE ? OR l.family LIKE ? OR l.other_names LIKE ?) AND (? = \'\' OR l.region = ?) AND ' . visible($args) . ' ORDER BY l.name, l.id LIMIT 61 OFFSET ' . (($at - 1) * 60), $args);
+    $where = [];
+    foreach (['' => 'Everywhere'] + REGIONS as $key => $label) {
+        $where[] = '<a href="' . e(url('languages', array_filter(['q' => $q, 'region' => $key]))) . '"' . ($key === $region ? ' aria-current="true"' : '') . '>' . $label . '</a>';
+    }
     $list = '';
     foreach (array_slice($found, 0, 60) as $l) {
         $list .= '<tr><td>' . langLink($l) . '</td><td>' . e($l['family']) . '</td><td class="num">' . $l['words'] . '</td></tr>';
     }
-    return ['Languages', '<section class="sheet"><h1>Languages</h1><p>Plain names are the shared directory. Names with a person beside them are branches.</p>' . filterForm('languages', $q, 'Language or family')
+    return ['Languages', '<section class="sheet"><h1>Languages</h1><p>Plain names are the shared directory. Names with a person beside them are branches. <a href="' . e(url('missing')) . '">Tell us about a missing language</a>.</p>' . filterForm('languages', $q, 'Language, other name or family', $region ? ['region' => $region] : [])
+        . '<p class="pager">' . implode('', $where) . '</p>'
         . ($list ? '<div class="scroll"><table><thead><tr><th>Language</th><th>Family</th><th class="num">Words</th></tr></thead><tbody>' . $list . '</tbody></table></div>' : '<p>No language matches “' . e($q) . '”.</p>')
-        . pager('languages', ['q' => $q], $at, count($found) > 60) . '</section>'];
+        . pager('languages', array_filter(['q' => $q, 'region' => $region]), $at, count($found) > 60) . '</section>'];
 }
 
 /** Languages placed under this one, and under those, as a nested list. */
@@ -137,8 +148,11 @@ function page_language(): array
         $from = row('SELECT ' . LANG_COLUMNS . ' FROM languages l ' . LANG_JOINS . ' WHERE l.id = ? AND ' . visible($args), $args);
         $out .= $from ? '<p>Branched from ' . langLink($from) . '.</p>' : '';
     }
+    $out .= languageDetails($l);
     $out .= $l['about'] ? '<p>' . nl2br(e($l['about'])) . '</p>' : '';
-    $out .= '<p class="actions">' . ($edit ? '<a class="cta" href="' . e(url('word', ['language' => $id])) . '">Add a word</a> ' : '')
+    $shared = isShared($l);
+    $adding = $edit || ($shared && me());
+    $out .= '<p class="actions">' . ($adding ? '<a class="cta" href="' . e(url('word', ['language' => $id])) . '">' . ($shared ? 'Suggest a word' : 'Add a word') . '</a> <a class="cta" href="' . e(url('addlist', ['language' => $id])) . '">' . ($shared ? 'Suggest a list' : 'Add a list') . '</a> ' : '')
         . (me() ? '<a class="cta" href="' . e(url('branch', ['from' => $id] + ($l['nation_id'] ? ['nation' => $l['nation_id']] : []))) . '">Branch this language</a> ' : '<a class="cta" href="' . e(url('login')) . '">Sign in to branch this language</a> ')
         . ($manage ? '<a class="cta" href="' . e(url('settings', ['id' => $id])) . '">Settings</a>' : '') . '</p>';
 
@@ -148,10 +162,15 @@ function page_language(): array
         $out .= '<details' . (count($names) <= 12 ? ' open' : '') . '><summary>Tribes and nations (' . count($names) . ')</summary><p>' . implode('; ', $names) . '</p></details>';
     }
 
-    $total = (int)value('SELECT COUNT(*) FROM words WHERE language_id = ?', [$id]);
+    $waiting = $edit ? (int)value('SELECT COUNT(*) FROM words WHERE language_id = ? AND draft = 1', [$id]) : 0;
+    if ($waiting) {
+        $out .= '<p class="notice"><a href="' . e(url('checks', ['language' => $id])) . '">' . $waiting . ($waiting === 1 ? ' word is' : ' words are') . ' waiting to be checked</a>. Only people who check this language can see ' . ($waiting === 1 ? 'it' : 'them') . '.</p>';
+    }
+    $total = (int)value('SELECT COUNT(*) FROM words WHERE language_id = ? AND draft = 0', [$id]);
     $out .= '<h2>Words (' . number_format($total) . ')</h2>';
-    $words = rows('SELECT w.*, m.meaning FROM words w JOIN meanings m ON m.id = w.meaning_id WHERE w.language_id = ? ORDER BY m.meaning, w.id LIMIT 100 OFFSET ' . (($at - 1) * 100), [$id]);
-    $out .= $words ? wordTable($words, false, $edit) . pager('language', ['id' => $id], $at, $total > $at * 100) : '<p>No words yet.</p>';
+    $words = rows('SELECT w.*, m.meaning, ' . WORD_CHECKS . ' FROM words w JOIN meanings m ON m.id = w.meaning_id WHERE w.language_id = ? AND w.draft = 0 ORDER BY w.by_sound, m.meaning, w.id LIMIT 100 OFFSET ' . (($at - 1) * 100), [$id]);
+    $out .= $shared ? '<p>Words people suggest here show only after a second person has checked them.</p>' : ($l['official'] ? '' : '<p>This is one person’s branch. Its words are their own work and nobody else has checked them.</p>');
+    $out .= $words ? (in_array(1, array_column($words, 'by_sound')) ? '<p>Words between slashes are written by sound, in the symbols linguists use. They are not the community’s own spelling.</p>' : '') . wordTable($words, false, $edit) . pager('language', ['id' => $id], $at, $total > $at * 100) : '<p>No words yet.' . ($shared ? ' Anyone with a profile can suggest the first one.' : '') . '</p>';
 
     $tree = tree($id, [$id], $manage);
     $out .= '<h2>Languages under this one</h2>' . ($tree ?: '<p>None placed here yet.</p>');
@@ -183,6 +202,44 @@ function page_language(): array
         $out .= '</tbody></table></div>';
     }
     return [$l['name'], $out . '</section>'];
+}
+
+/** What Glottolog records about a directory language. */
+function languageDetails(array $l): string
+{
+    $lines = fn(string $k) => array_filter(explode("\n", (string)$l[$k]));
+    $out = '';
+    $facts = array_filter([
+        'Where' => implode(', ', array_filter([$l['place'], $l['countries']])),
+        'Status' => VITALITY[(int)$l['vitality']] ?? '',
+        'Kind' => LANGUAGE_KINDS[$l['kind']] ?? '',
+    ]);
+    foreach ($facts as $k => $v) {
+        $out .= '<div><dt>' . $k . '</dt><dd>' . e($v) . '</dd></div>';
+    }
+    $out = $out ? '<dl class="facts">' . $out . '</dl>' : '';
+    if ($names = $lines('other_names')) {
+        $out .= '<details><summary>Other names on record (' . count($names) . ')</summary><p>' . e(implode('; ', $names)) . '</p><p>Some were given by outsiders, and people may not want them used.</p></details>';
+    }
+    if ($dialects = $lines('dialects')) {
+        $out .= '<details><summary>Dialects on record (' . count($dialects) . ')</summary><p>' . e(implode('; ', $dialects)) . '</p></details>';
+    }
+    if ($books = $lines('books')) {
+        $out .= '<details><summary>Books and studies (' . count($books) . ')</summary><ul class="plain">' . implode('', array_map(fn($b) => '<li>' . e($b) . '</li>', $books)) . '</ul></details>';
+    }
+    return $out;
+}
+
+function page_sources(): array
+{
+    $by = '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
+    return ['Sources', '<section class="sheet"><h1>Sources</h1>'
+        . '<p>Words people add keep their own speaker, source and terms, shown beside each word. The starting directory comes from these.</p>'
+        . '<h2>Languages</h2><p>Hammarström, Harald, Robert Forkel, Martin Haspelmath and Sebastian Bank. 2026. <a href="https://glottolog.org">Glottolog 5.4</a>. Leipzig: Max Planck Institute for Evolutionary Anthropology. ' . $by . '.</p>'
+        . '<h2>Words written by sound</h2><p>Wichmann, Søren, Eric W. Holman, Cecil H. Brown, Matthew S. Dryer and Qibin Ran (eds.). 2025. <a href="https://asjp.clld.org">The ASJP Database (version 21)</a>. ' . $by . '.</p>'
+        . '<h2>What was changed</h2><p>Languages of the Americas and Hawaii were chosen. Some names were changed to ones the peoples use, some other names were left out, and “Eskimo-Aleut” became “Inuit-Yupik-Unangan”. One word list was kept for each language, and some sound symbols were simplified. Some languages were placed under a wider one, such as Zapotec, following Glottolog’s family tree.</p>'
+        . '<h2>What the status means</h2><p>It is an estimate by outside researchers, collected by Glottolog, and can be out of date. “Sleeping or awakening” means no first-language speakers were on record. Many of these languages are being learned and spoken again.</p>'
+        . '<h2>Tribes and nations</h2><p>Names come from government lists, linked on each tribe’s page where there is one. Which language goes with which tribe is a starting point, and people from each tribe know best.</p></section>'];
 }
 
 function page_compare(): array
@@ -227,7 +284,7 @@ function page_compare(): array
     }
     $n = count($table);
     $out .= '<h2>' . $alike . ' of ' . $n . ' shared ' . ($n === 1 ? 'meaning' : 'meanings') . ' look alike</h2>'
-        . '<p>This compares spelling. A match is a lead to check with speakers: it can come from a shared origin, a borrowed word or chance, and related words spelled differently can be missed.</p>'
+        . '<p>This compares how the words are written. Words between slashes are written by sound, so they compare best with each other. A match is a lead to check with speakers: it can come from a shared origin, a borrowed word or chance, and related words spelled differently can be missed.</p>'
         . '<div class="scroll"><table class="words"><thead><tr><th>Meaning</th>' . implode('', array_map(fn($l) => '<th>' . langLink($l) . '</th>', $chosen)) . '</tr></thead><tbody>' . $body . '</tbody></table></div>';
     return ['Compare', $out . '</section>'];
 }

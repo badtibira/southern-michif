@@ -28,15 +28,15 @@ function page_branch(): array
             $id = (int)db()->lastInsertId();
             if ($from && input('copy') === 'yes') {
                 // Copies keep their speaker, source and reuse terms.
-                run('INSERT INTO words (language_id, meaning_id, word, variety, speaker, source, source_place, source_url, reuse_terms, notes, added_by)
-                     SELECT ?, meaning_id, word, variety, speaker, source, source_place, source_url, reuse_terms, notes, added_by FROM words WHERE language_id = ?', [$id, $from['id']]);
+                run('INSERT INTO words (language_id, meaning_id, word, word_key, by_sound, variety, speaker, source, source_place, source_url, reuse_terms, notes, added_by)
+                     SELECT ?, meaning_id, word, word_key, by_sound, variety, speaker, source, source_place, source_url, reuse_terms, notes, added_by FROM words WHERE language_id = ? AND draft = 0', [$id, $from['id']]);
             }
             db()->commit();
             go('language', ['id' => $id], 'Your branch is ready.');
         }
     }
     return ['Start a branch', '<section class="sheet"><h1>Start a branch</h1><p>This makes your own copy of a language to build on. The original does not change.' . (input('official') === '1' ? ' This one will be the nation’s own database, run by its keepers and helpers.' : '') . '</p>' . problem($error)
-        . form('branch', [], (input('official') === '1' ? '<input type="hidden" name="official" value="1">' : '') . field('name', 'Name of your language or dialect', input('name', 150), 'required maxlength="150"')
+        . form('branch', [], (input('official') === '1' ? '<input type="hidden" name="official" value="1">' : '') . field('name', 'Name of your language or dialect', input('name', 150), 'required maxlength="150"') . letterPad('name')
             . field('nation', 'Tribe or nation (optional)', $tribe, 'list="nations" autocomplete="off"', 'Your branch appears in this tribe’s section. Start typing and pick from the list.') . nationOptions()
             . field('start', 'Branch from (optional)', $start, 'list="languages" autocomplete="off"', 'Start typing and pick from the list. Leave empty to start fresh.') . languageList()
             . choose('copy', 'Bring its words with it?', ['yes' => 'Yes, with their speakers and sources', 'no' => 'No, start empty'], input('copy') ?: 'yes')
@@ -87,10 +87,10 @@ function page_settings(): array
                     break;
                 }
                 run('INSERT IGNORE INTO language_editors (language_id, user_id) VALUES (?, ?)', [$id, $u['id']]);
-                go('settings', ['id' => $id], 'Editor added.');
+                go('settings', ['id' => $id], 'Added.');
             case 'uninvite':
                 run('DELETE FROM language_editors WHERE language_id = ? AND user_id = ?', [$id, (int)input('user')]);
-                go('settings', ['id' => $id], 'Editor removed.');
+                go('settings', ['id' => $id], 'Removed.');
             case 'delete':
                 if (input('confirm', 150) !== $l['name']) {
                     $error = 'To delete, type the name exactly as shown.';
@@ -100,6 +100,7 @@ function page_settings(): array
                 go('profile', [], $l['name'] . ' was deleted.');
         }
     }
+    $shared = isShared($l);
     $tribe = $l['nation_id'] ? nationLabel(row('SELECT * FROM nations WHERE id = ?', [$l['nation_id']])) : '';
     $do = fn(string $v) => '<input type="hidden" name="do" value="' . $v . '">';
     $editors = '';
@@ -108,57 +109,8 @@ function page_settings(): array
     }
     return ['Settings', '<section class="sheet"><h1>Settings for ' . e($l['name']) . '</h1><p><a href="' . e(url('language', ['id' => $id])) . '">Back to ' . e($l['name']) . '</a></p>' . problem($error)
         . form('settings', ['id' => $id], $do('details') . field('name', 'Name', $l['name'], 'required maxlength="150"') . ($l['official'] ? '' : field('nation', 'Tribe or nation (optional)', $tribe, 'list="nations" autocomplete="off"') . nationOptions()) . area('about', 'About it', (string)$l['about']) . choose('visibility', 'Who can see it?', SEEN_BY, $l['visibility']), 'Save settings', 'short')
-        . '<h2>People who can add and change words</h2>' . ($editors ? '<ul class="plain">' . $editors . '</ul>' : '<p>Nobody else yet.</p>')
-        . form('settings', ['id' => $id], $do('invite') . field('handle', 'Their profile address', '', 'required maxlength="31"'), 'Add editor', 'short')
+        . '<h2>' . ($shared ? 'People who check words' : 'People who can add and change words') . '</h2>' . ($shared ? '<p>Choose people who know this language. They approve or decline what others suggest, but never their own words.</p>' : '') . ($editors ? '<ul class="plain">' . $editors . '</ul>' : '<p>Nobody else yet.</p>')
+        . form('settings', ['id' => $id], $do('invite') . field('handle', 'Their profile address', '', 'required maxlength="31"'), $shared ? 'Add checker' : 'Add editor', 'short')
         . '<h2>Delete</h2><p>This removes the language and its ' . value('SELECT COUNT(*) FROM words WHERE language_id = ?', [$id]) . ' words for good. Branches other people made from it stay.</p>'
         . form('settings', ['id' => $id], $do('delete') . field('confirm', 'Type ' . $l['name'] . ' to confirm', '', 'required autocomplete="off"'), 'Delete for good', 'short') . '</section>'];
-}
-
-function page_word(): array
-{
-    needMe();
-    $w = null;
-    if ((int)input('id')) {
-        $w = row('SELECT w.*, m.meaning FROM words w JOIN meanings m ON m.id = w.meaning_id WHERE w.id = ?', [(int)input('id')]) ?? stop('That word is not here.', 404);
-    }
-    $l = language((int)($w['language_id'] ?? input('language')));
-    if (!canEdit($l)) {
-        stop('Only the owner and invited editors can change words here. You can branch the language instead.', 403);
-    }
-    $here = $w ? ['id' => $w['id']] : ['language' => $l['id']];
-    $error = '';
-    $v = $w ?? ['word' => '', 'meaning' => '', 'variety' => '', 'speaker' => '', 'source' => '', 'source_place' => '', 'source_url' => '', 'reuse_terms' => 'unknown', 'notes' => ''];
-    if (posted()) {
-        if ($w && input('do') === 'delete') {
-            run('DELETE FROM words WHERE id = ?', [$w['id']]);
-            go('language', ['id' => $l['id']], $w['word'] . ' was deleted.');
-        }
-        foreach (['word' => 190, 'meaning' => 190, 'variety' => 120, 'speaker' => 190, 'source' => 255, 'source_place' => 190, 'source_url' => 500] as $k => $max) {
-            $v[$k] = input($k, $max);
-        }
-        $v['notes'] = longInput('notes');
-        $v['reuse_terms'] = isset(REUSE[input('reuse_terms')]) ? input('reuse_terms') : 'unknown';
-        if ($v['word'] === '' || $v['meaning'] === '') {
-            $error = 'Add both the word and its meaning.';
-        } elseif ($v['source_url'] !== '' && !webLink($v['source_url'])) {
-            $error = 'The link must start with http:// or https://.';
-        } else {
-            $set = [meaningId($v['meaning']), $v['word'], $v['variety'], $v['speaker'], $v['source'], $v['source_place'], webLink($v['source_url']), $v['reuse_terms'], $v['notes']];
-            if ($w) {
-                run('UPDATE words SET meaning_id=?, word=?, variety=?, speaker=?, source=?, source_place=?, source_url=?, reuse_terms=?, notes=? WHERE id=?', [...$set, $w['id']]);
-                go('language', ['id' => $l['id']], $v['word'] . ' was saved.');
-            }
-            run('INSERT INTO words (meaning_id, word, variety, speaker, source, source_place, source_url, reuse_terms, notes, language_id, added_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [...$set, $l['id'], me()['id']]);
-            go('word', $here, $v['word'] . ' was added. Add another, or go back to ' . $l['name'] . '.');
-        }
-    }
-    $meanings = '<datalist id="meanings">' . implode('', array_map(fn($m) => '<option value="' . e($m['meaning']) . '">', rows('SELECT meaning FROM meanings ORDER BY meaning LIMIT 3000'))) . '</datalist>';
-    return [$w ? 'Edit word' : 'Add a word', '<section class="sheet"><h1>' . ($w ? 'Edit ' . e($w['word']) : 'Add a word') . '</h1><p><a href="' . e(url('language', ['id' => $l['id']])) . '">Back to ' . e($l['name']) . '</a></p>' . problem($error)
-        . form('word', $here, field('word', 'Word', $v['word'], 'required maxlength="190"', 'Any spelling or writing system.')
-            . field('meaning', 'Meaning in English', $v['meaning'], 'required maxlength="190" list="meanings"', 'Pick one from the list when it fits, so your word lines up with other languages.') . $meanings
-            . field('speaker', 'Speaker', $v['speaker'], 'maxlength="190"', 'Name people only if they agree to be named here.')
-            . field('source', 'Source', $v['source'], 'maxlength="255"', 'A book, a website, or “family knowledge”.') . field('source_place', 'Page or place in the source', $v['source_place'], 'maxlength="190"')
-            . field('source_url', 'Link', (string)$v['source_url'], 'type="url" maxlength="500"') . choose('reuse_terms', 'How may others use it?', REUSE, $v['reuse_terms'])
-            . field('variety', 'Variety or dialect', $v['variety'], 'maxlength="120"') . area('notes', 'Notes', (string)$v['notes']), $w ? 'Save word' : 'Add word', 'short')
-        . ($w ? form('word', $here, '<input type="hidden" name="do" value="delete">', 'Delete this word', 'inline') : '') . '</section>'];
 }

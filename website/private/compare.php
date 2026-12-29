@@ -17,7 +17,17 @@ function plainLetters(string $word): string
             'í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ī'=>'i','į'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','ö'=>'o','õ'=>'o','ō'=>'o','ǫ'=>'o',
             'ú'=>'u','ù'=>'u','û'=>'u','ü'=>'u','ū'=>'u','ų'=>'u','ñ'=>'n','ń'=>'n','ç'=>'c','č'=>'c','ć'=>'c','š'=>'s','ś'=>'s','ž'=>'z','ź'=>'z','ǧ'=>'g','ȟ'=>'h','ý'=>'y']);
     }
-    return preg_replace('/[^\p{L}\p{N}]+/u', '', $w);
+    // Length marks and small raised letters are dropped too.
+    return preg_replace('/[^\p{L}\p{N}]+|\p{Lm}+/u', '', $w);
+}
+
+/**
+ * What a word is searched by: no accents, marks or capitals, so "lakota" finds "Lakȟóta".
+ * Works for syllabics, Cherokee and Osage too, whose letters are kept as they are.
+ */
+function wordKey(string $word): string
+{
+    return mb_substr(strtr(plainLetters($word), ['ł' => 'l', 'ƚ' => 'l', 'ø' => 'o', 'đ' => 'd', 'ʉ' => 'u', 'ɨ' => 'i']), 0, 190);
 }
 
 /** 1 means the same letters, 0 means nothing in common. */
@@ -36,6 +46,10 @@ function likeness(string $a, string $b): float
     $longest = max(count($x), count($y));
     // Very short words look alike by chance, so they only count when identical.
     if ($longest <= 3) {
+        return 0.0;
+    }
+    // Too different in length to reach ALIKE, whatever the letters are.
+    if (1 - abs(count($x) - count($y)) / $longest < ALIKE) {
         return 0.0;
     }
     $prev = range(0, count($y));
@@ -65,10 +79,10 @@ function bestLikeness(array $a, array $b): float
 function sideBySide(array $ids): array
 {
     $table = [];
-    foreach (rows('SELECT w.language_id, w.word, m.id, m.meaning FROM words w JOIN meanings m ON m.id = w.meaning_id
-                   WHERE w.language_id IN (' . marks($ids) . ') ORDER BY m.meaning, w.id', $ids) as $r) {
+    foreach (rows('SELECT w.language_id, w.word, w.by_sound, m.id, m.meaning FROM words w JOIN meanings m ON m.id = w.meaning_id
+                   WHERE w.language_id IN (' . marks($ids) . ') AND w.draft = 0 ORDER BY m.meaning, w.id', $ids) as $r) {
         $table[$r['id']]['meaning'] = $r['meaning'];
-        $table[$r['id']]['words'][$r['language_id']][] = $r['word'];
+        $table[$r['id']]['words'][$r['language_id']][] = written($r);
     }
     return array_filter($table, fn($t) => count($t['words']) > 1);
 }
@@ -77,7 +91,7 @@ function sideBySide(array $ids): array
 function closest(int $id, int $limit = 8): array
 {
     $mine = [];
-    foreach (rows('SELECT meaning_id, word FROM words WHERE language_id = ?', [$id]) as $r) {
+    foreach (rows('SELECT meaning_id, word FROM words WHERE language_id = ? AND draft = 0', [$id]) as $r) {
         $mine[$r['meaning_id']][] = $r['word'];
     }
     if (!$mine) {
@@ -86,7 +100,7 @@ function closest(int $id, int $limit = 8): array
     $args = [$id, $id];
     $theirs = [];
     foreach (rows('SELECT w.language_id, w.meaning_id, w.word FROM words w JOIN languages l ON l.id = w.language_id
-                   WHERE w.language_id <> ? AND w.meaning_id IN (SELECT meaning_id FROM words WHERE language_id = ?)
+                   WHERE w.language_id <> ? AND w.meaning_id IN (SELECT meaning_id FROM words WHERE language_id = ? AND draft = 0) AND w.draft = 0
                    AND ' . visible($args), $args) as $r) {
         $theirs[$r['language_id']][$r['meaning_id']][] = $r['word'];
     }
@@ -96,8 +110,12 @@ function closest(int $id, int $limit = 8): array
         foreach ($meanings as $m => $words) {
             $alike += bestLikeness($mine[$m], $words) >= ALIKE ? 1 : 0;
         }
-        $out[] = ['language' => language($other), 'shared' => count($meanings), 'alike' => $alike];
+        if ($alike) {
+            $out[] = ['id' => $other, 'shared' => count($meanings), 'alike' => $alike];
+        }
     }
-    usort($out, fn($a, $b) => [$b['alike'] / $b['shared'], $b['alike']] <=> [$a['alike'] / $a['shared'], $a['alike']]);
-    return array_slice($out, 0, $limit);
+    // The added 5 keeps a language with one lucky match from outranking one with many.
+    $score = fn(array $o) => $o['alike'] / ($o['shared'] + 5);
+    usort($out, fn($a, $b) => $score($b) <=> $score($a));
+    return array_map(fn($o) => $o + ['language' => language($o['id'])], array_slice($out, 0, $limit));
 }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // The super admin pages. Admins run the site, but what a nation keeps private stays private from them too.
 
-const ADMIN_PAGES = ['admin' => 'Overview', 'claims' => 'Nation requests', 'adminpeople' => 'People', 'adminnations' => 'Nations', 'admincontent' => 'Content', 'practice' => 'Practice', 'adminlog' => 'Log'];
+const ADMIN_PAGES = ['admin' => 'Overview', 'claims' => 'Nation requests', 'adminpeople' => 'People', 'adminnations' => 'Nations', 'checks' => 'Words to check', 'admincontent' => 'Content', 'practice' => 'Practice', 'adminlog' => 'Log'];
 
 function adminNav(): string
 {
@@ -30,7 +30,7 @@ function page_admin(): array
 {
     needAdmin();
     $counts = row("SELECT (SELECT COUNT(*) FROM users WHERE practice = 0) people, (SELECT COUNT(*) FROM nations WHERE practice = 0) nations, (SELECT COUNT(*) FROM nations WHERE practice = 0 AND confirmed_until >= CURDATE()) `nations confirmed`,
-        (SELECT COUNT(*) FROM languages) languages, (SELECT COUNT(*) FROM words) words, (SELECT COUNT(*) FROM culture_items) `culture items`, (SELECT COUNT(*) FROM events) events");
+        (SELECT COUNT(*) FROM languages) languages, (SELECT COUNT(*) FROM words WHERE draft = 0) words, (SELECT COUNT(*) FROM words WHERE draft = 1) `words to check`, (SELECT COUNT(*) FROM culture_items) `culture items`, (SELECT COUNT(*) FROM events) events");
     $boxes = '';
     foreach ($counts as $label => $n) {
         $boxes .= '<div><dt>' . e($label) . '</dt><dd>' . number_format((int)$n) . '</dd></div>';
@@ -209,6 +209,7 @@ function clearPractice(): void
     foreach (rows('SELECT i.id FROM culture_items i JOIN nations n ON n.id = i.nation_id WHERE n.practice = 1') as $i) {
         dropFiles((int)$i['id']);
     }
+    run('DELETE FROM words WHERE added_by IN (SELECT id FROM users WHERE practice = 1)');
     run('DELETE FROM languages WHERE nation_id IN (SELECT id FROM nations WHERE practice = 1) OR owner_id IN (SELECT id FROM users WHERE practice = 1)');
     run('DELETE FROM nations WHERE practice = 1');
     run('DELETE FROM users WHERE practice = 1');

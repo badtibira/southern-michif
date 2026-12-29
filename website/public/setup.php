@@ -5,6 +5,7 @@ declare(strict_types=1);
 // directory and creates the first admin. It refuses to run again once an admin exists.
 
 require __DIR__ . '/../private/bootstrap.php';
+require __DIR__ . '/../private/compare.php';
 require __DIR__ . '/../private/import.php';
 require __DIR__ . '/../private/nations.php';
 require __DIR__ . '/../private/pages/layout.php';
@@ -37,10 +38,12 @@ try {
             }
             db()->beginTransaction();
             $rows = importDirectory(__DIR__ . '/../private/seed/directory.csv');
-            $words = importWords(__DIR__ . '/../private/seed/michif.json');
+            $words = importLanguages(__DIR__ . '/../private/seed/languages.json');
+            $draftFile = __DIR__ . '/../private/seed/michif.json';
+            $drafts = is_file($draftFile) ? importDrafts($draftFile) : 0;
             run('INSERT INTO users (handle, display_name, email, password_hash, is_admin) VALUES (?, ?, ?, ?, 1)', [strtolower(input('handle', 30)), input('display_name', 80), $email, password_hash($password, PASSWORD_DEFAULT)]);
             db()->commit();
-            $message = "Finished: $rows directory rows and $words words loaded. Now delete setup.php from the server, then sign in.";
+            $message = "Finished: $rows directory rows and $words words loaded" . ($drafts ? ", plus $drafts Michif words waiting to be checked" : "") . ". Now delete setup.php from the server, then sign in.";
             $done = true;
         }
     }

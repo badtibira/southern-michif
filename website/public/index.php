@@ -5,11 +5,11 @@ require __DIR__ . '/../private/bootstrap.php';
 require __DIR__ . '/../private/compare.php';
 require __DIR__ . '/../private/nations.php';
 require __DIR__ . '/../private/media.php';
-foreach (['layout', 'browse', 'people', 'edit', 'nation', 'culture', 'calendar', 'family', 'admin'] as $file) {
+foreach (['layout', 'browse', 'people', 'edit', 'words', 'nation', 'culture', 'calendar', 'family', 'admin'] as $file) {
     require __DIR__ . '/../private/pages/' . $file . '.php';
 }
 
-const PAGES = ['home', 'languages', 'language', 'nations', 'nation', 'compare', 'signup', 'login', 'logout', 'profile', 'account', 'admin', 'branch', 'settings', 'derivative', 'word',
+const PAGES = ['home', 'sources', 'languages', 'language', 'nations', 'nation', 'compare', 'signup', 'login', 'logout', 'profile', 'account', 'admin', 'branch', 'settings', 'derivative', 'word', 'addlist', 'checks', 'report', 'missing',
     'claim', 'claims', 'people', 'twostep', 'code', 'item', 'additem', 'edititem', 'file', 'upload',
     'join', 'calendar', 'event', 'addevent', 'editevent', 'family', 'adminpeople', 'adminnations', 'admincontent', 'adminlog', 'practice', 'back'];
 
