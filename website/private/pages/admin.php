@@ -47,7 +47,7 @@ function page_admin(): array
         ['PHP parts the site uses', !$missing, $missing ? 'Missing: ' . implode(', ', $missing) : 'All there'],
         ['Database', true, (string)value('SELECT VERSION()')],
         ['Recordings can be saved', $writes, $writes ? 'Yes' : 'No. The server cannot write to the media folder.'],
-        ['Setup page removed', !is_file(__DIR__ . '/../../public/setup.php'), is_file(__DIR__ . '/../../public/setup.php') ? 'Delete setup.php from the server.' : 'Yes'],
+        ['Setup page removed', !is_file(dirname((string)$_SERVER['SCRIPT_FILENAME']) . '/setup.php'), is_file(dirname((string)$_SERVER['SCRIPT_FILENAME']) . '/setup.php') ? 'Delete setup.php from the server.' : 'Yes'],
         ['Setup key emptied', config('setup_key') === '', config('setup_key') === '' ? 'Yes' : 'Empty setup_key in config.php.'],
     ];
     $list = '';

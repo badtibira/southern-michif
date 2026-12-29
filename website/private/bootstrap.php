@@ -137,7 +137,7 @@ function startSession(): void
 {
     $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
     session_name('native');
-    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $https, 'path' => '/']);
+    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $https, 'path' => rtrim((string)parse_url(siteAddress(), PHP_URL_PATH), '/') . '/']);
     ini_set('session.use_strict_mode', '1');
     session_start();
     $_SESSION['token'] ??= bin2hex(random_bytes(16));

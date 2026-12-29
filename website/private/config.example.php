@@ -15,7 +15,7 @@ return [
     'signups'     => true,
 
     // The site's own address, used in invitation links.
-    'site_address' => 'https://native.youandmetech.com',
+    'site_address' => 'https://youandmetech.com/native',
 
     // Recordings. Leave media_folder empty to keep them in private/media.
     'media_folder'      => '',

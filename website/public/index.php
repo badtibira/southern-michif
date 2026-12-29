@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/../private/bootstrap.php';
-require __DIR__ . '/../private/compare.php';
-require __DIR__ . '/../private/nations.php';
-require __DIR__ . '/../private/media.php';
+require __DIR__ . '/where.php';
+require PRIVATE_DIR . '/bootstrap.php';
+require PRIVATE_DIR . '/compare.php';
+require PRIVATE_DIR . '/nations.php';
+require PRIVATE_DIR . '/media.php';
 foreach (['layout', 'browse', 'people', 'edit', 'words', 'nation', 'culture', 'calendar', 'family', 'admin'] as $file) {
-    require __DIR__ . '/../private/pages/' . $file . '.php';
+    require PRIVATE_DIR . '/pages/' . $file . '.php';
 }
 
 const PAGES = ['home', 'sources', 'languages', 'language', 'nations', 'nation', 'compare', 'signup', 'login', 'logout', 'profile', 'account', 'admin', 'branch', 'settings', 'derivative', 'word', 'addlist', 'checks', 'report', 'missing',
@@ -27,5 +28,5 @@ try {
 } catch (Throwable $x) {
     error_log((string)$x);
     http_response_code(500);
-    echo '<!doctype html><meta charset="utf-8"><title>Not available</title><p>The site cannot be reached right now. If you run it, check private/config.php and that setup.php has been run.</p>';
+    echo '<!doctype html><meta charset="utf-8"><title>Not available</title><p>The site cannot be reached right now. If you run it, check config.php and that setup.php has been run.</p>';
 }

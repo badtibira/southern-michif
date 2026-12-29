@@ -1,9 +1,11 @@
 DirectoryIndex index.php
 Options -Indexes
-# Passwords are typed here, so always use https.
+# Passwords are typed here, so always use https, and only on youandmetech.com, which has the certificate.
 <IfModule mod_rewrite.c>
 RewriteEngine On
+RewriteCond %{HTTP_HOST} !^(www\.)?youandmetech\.com$ [NC]
+RewriteRule ^ https://youandmetech.com%{REQUEST_URI} [R=301,L]
 RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 </IfModule>

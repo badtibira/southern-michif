@@ -1,22 +1,25 @@
 NATIVE LANGUAGES DATABASE
-Target address: https://native.youandmetech.com
+Target address: https://youandmetech.com/native
 
 How it is organized
   Tribe -> its languages -> members' branches -> languages placed under a branch.
   A language used by several tribes is stored once and linked to each, so shared words still line up.
 
 Folders
-  public/    what visitors see. The subdomain must point here.
-  private/   settings, database code and starting lists. It must never be the subdomain's folder.
+  public/    what visitors see. On the server it is youandmetech.com/native.
+  private/   settings, database code and starting lists. On the server it is native-private, NEXT TO the youandmetech.com
+             folder and never inside it, so no web address reaches it.
   Colors for the whole site, waves included: public/assets/colors.css
 
 Putting it online (IONOS)
-  1. Create the subdomain native.youandmetech.com and turn on SSL for it. People type passwords here, so do not open it without https.
-  2. Create an empty MySQL or MariaDB database (MySQL 5.7+ or MariaDB 10.3+). The site needs PHP 8.1 or newer.
-  3. Copy private/config.example.php to private/config.php. Fill in the database details and make up a long setup key.
-  4. Upload the native folder, keeping public and private side by side. Point the subdomain at native/public.
-  5. Open https://native.youandmetech.com/setup.php, enter the setup key and create your admin profile.
-  6. Delete setup.php from the server.
+  The certificate on youandmetech.com already covers this address. Passwords are typed here, so never open it without https.
+  1. Have an empty MySQL or MariaDB database (MySQL 5.7+ or MariaDB 10.3+). The site needs PHP 8.1 or newer.
+  2. Fill in private/config.php (made from private/config.example.php): the database details and a long setup key.
+  3. On the server, put what is inside public/ in a new folder youandmetech.com/native.
+     Put what is inside private/ in a new folder native-private at the top level, beside youandmetech.com.
+     Change nothing else in youandmetech.com.
+  4. Open https://youandmetech.com/native/setup.php, enter the setup key and create your admin profile.
+  5. Delete setup.php from the server and empty setup_key in config.php.
   Never share config.php or put it on GitHub.
 
 Trying everything first
@@ -56,7 +59,7 @@ Recordings
   Back up both the database and private/media. Neither can be rebuilt.
 
 FamilySearch
-  Off until config.php has a key. The address to register with them is https://native.youandmetech.com/familysearch.php
+  Off until config.php has a key. The address to register with them is https://youandmetech.com/native/familysearch.php
   It shows a person their own tree, leaves out anyone living or not marked as deceased, and saves nothing.
 
 Not built yet
@@ -65,9 +68,3 @@ Not built yet
 Credits
   Glottolog 5.4 and ASJP Database 21, both CC BY 4.0. Keep the credit in the footer and the Sources page, which also lists what was changed.
   Which language goes with which tribe is a starting point, and many matches still need checking.
-
-Left out of the public copy
-  public/assets/oona.min.css and curves.js come from a purchased site theme that may not be shared here.
-  logo.png and favicon.png are the owner's logo.
-  private/seed/michif.json holds words that are still being checked.
-  The site runs without these files, with a plainer look and no moving waves.
