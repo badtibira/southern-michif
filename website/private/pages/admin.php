@@ -96,7 +96,7 @@ function page_adminpeople(): array
         $list .= '<tr><td>' . personLink($u) . ($u['is_admin'] ? ' <span class="tag">admin</span>' : '') . ($u['suspended'] ? ' <span class="tag">suspended</span>' : '') . '<small>' . e($u['email']) . '</small></td><td>' . ($u['step_secret'] === null ? 'Password only' : 'Two-step') . '</td><td>'
             . ((int)$u['id'] === (int)$me['id'] ? 'You' : $do('suspend', $u['suspended'] ? 'Restore' : 'Suspend') . $do('password', 'New password') . $do('admin', $u['is_admin'] ? 'Remove admin' : 'Make admin')) . '</td></tr>';
     }
-    return adminPage('People', $notice . filterForm('adminpeople', $q, 'Name, profile address or email') . '<div class="scroll"><table><thead><tr><th>Person</th><th>Sign-in</th><th></th></tr></thead><tbody>' . $list . '</tbody></table></div>' . pager('adminpeople', ['q' => $q], $at, count($found) > 50));
+    return adminPage('People', $notice . filterForm('adminpeople', $q, 'Name, username or email') . '<div class="scroll"><table><thead><tr><th>Person</th><th>Sign-in</th><th></th></tr></thead><tbody>' . $list . '</tbody></table></div>' . pager('adminpeople', ['q' => $q], $at, count($found) > 50));
 }
 
 function page_adminnations(): array

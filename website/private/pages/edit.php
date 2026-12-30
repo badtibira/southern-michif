@@ -110,7 +110,7 @@ function page_settings(): array
     return ['Settings', '<section class="sheet"><h1>Settings for ' . e($l['name']) . '</h1><p><a href="' . e(url('language', ['id' => $id])) . '">Back to ' . e($l['name']) . '</a></p>' . problem($error)
         . form('settings', ['id' => $id], $do('details') . field('name', 'Name', $l['name'], 'required maxlength="150"') . ($l['official'] ? '' : field('nation', 'Tribe or nation (optional)', $tribe, 'list="nations" autocomplete="off"') . nationOptions()) . area('about', 'About it', (string)$l['about']) . choose('visibility', 'Who can see it?', SEEN_BY, $l['visibility']), 'Save settings', 'short')
         . '<h2>' . ($shared ? 'People who check words' : 'People who can add and change words') . '</h2>' . ($shared ? '<p>Choose people who know this language. They approve or decline what others suggest, but never their own words.</p>' : '') . ($editors ? '<ul class="plain">' . $editors . '</ul>' : '<p>Nobody else yet.</p>')
-        . form('settings', ['id' => $id], $do('invite') . field('handle', 'Their profile address', '', 'required maxlength="31"'), $shared ? 'Add checker' : 'Add editor', 'short')
+        . form('settings', ['id' => $id], $do('invite') . field('handle', 'Their username', '', 'required maxlength="31"'), $shared ? 'Add checker' : 'Add editor', 'short')
         . '<h2>Delete</h2><p>This removes the language and its ' . value('SELECT COUNT(*) FROM words WHERE language_id = ?', [$id]) . ' words for good. Branches other people made from it stay.</p>'
         . form('settings', ['id' => $id], $do('delete') . field('confirm', 'Type ' . $l['name'] . ' to confirm', '', 'required autocomplete="off"'), 'Delete for good', 'short') . '</section>'];
 }

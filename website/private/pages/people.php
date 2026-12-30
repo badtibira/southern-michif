@@ -15,7 +15,7 @@ function page_signup(): array
         $email = strtolower(input('email'));
         $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
         if (!preg_match('/^[a-z0-9_-]{3,30}$/', $handle)) {
-            $error = 'Use 3 to 30 letters, numbers, dashes or underscores for the profile address.';
+            $error = 'Use 3 to 30 letters, numbers, dashes or underscores for the username, with no spaces.';
         } elseif (input('display_name', 80) === '') {
             $error = 'Add the name to show on your profile.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -24,7 +24,7 @@ function page_signup(): array
             if (!allowed('signup', visitor(), 5, 3600)) {
                 $error = 'Too many new profiles from here. Try again in an hour.';
             } elseif (value('SELECT 1 FROM users WHERE handle = ?', [$handle])) {
-                $error = 'That profile address is taken. Try another.';
+                $error = 'That username is taken. Try another.';
             } elseif (value('SELECT 1 FROM users WHERE email = ?', [$email])) {
                 $error = 'A profile with that email already exists. Sign in instead.';
             } else {
@@ -39,7 +39,7 @@ function page_signup(): array
     }
     return ['Join', '<section class="sheet"><h1>Create your profile</h1>' . problem($error)
         . form('signup', [], field('display_name', 'Your name', input('display_name', 80), 'required maxlength="80" autocomplete="name"', 'Shown on your profile and branches.')
-            . field('handle', 'Profile address', input('handle', 30), 'required maxlength="30" autocomplete="username"', 'Letters, numbers, dashes and underscores.')
+            . field('handle', 'Username', input('handle', 30), 'required maxlength="30" autocomplete="username"', 'Shown publicly. 3 to 30 letters, numbers, dashes or underscores, no spaces. For example: micah')
             . field('email', 'Email', input('email'), 'type="email" required autocomplete="email"', 'Used to sign in. Never shown to anyone.')
             . field('password', 'Password', '', 'type="password" required minlength="10" autocomplete="new-password"', 'At least 10 characters.'), 'Create profile', 'short')
         . '<p>Already have one? <a href="' . e(url('login')) . '">Sign in</a></p></section>'];

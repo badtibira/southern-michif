@@ -208,7 +208,7 @@ function page_people(): array
     return ['The nation’s people', '<section class="sheet"><h1>People of ' . e($n['name']) . '</h1><p><a href="' . e(url('nation', ['id' => $id])) . '">Back to the nation</a></p>' . problem($error) . $made
         . '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th></th></tr></thead><tbody>' . $list . '</tbody></table></div><h2>Invite a member</h2><p>This makes a private link for one person. They join as a member, and you can change their role after that.</p>'
         . form('people', ['id' => $id], '<input type="hidden" name="do" value="invite">' . field('note', 'Who is it for?', '', 'maxlength="120"', 'Only a reminder for the nation’s keepers.'), 'Make an invitation link', 'short') . ($waiting ? '<h3>Not used yet</h3><ul class="plain">' . $waiting . '</ul>' : '') . '<h2>Add someone who has a profile</h2>'
-        . form('people', ['id' => $id], field('handle', 'Their profile address', '', 'required maxlength="31"') . choose('role', 'Role', $roles, 'member'), 'Add person', 'short') . '</section>'];
+        . form('people', ['id' => $id], field('handle', 'Their username', '', 'required maxlength="31"') . choose('role', 'Role', $roles, 'member'), 'Add person', 'short') . '</section>'];
 }
 
 /** Opening an invitation link. The person says yes before anything changes. */

@@ -31,7 +31,7 @@ try {
             sleep(2);
             $message = 'That setup key does not match config.php.';
         } elseif (!preg_match('/^[a-z0-9_-]{3,30}$/', strtolower(input('handle', 30))) || input('display_name', 80) === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $message = 'Check the name, profile address and email.';
+            $message = 'Check your name, username and email. The username has 3 to 30 letters, numbers, dashes or underscores, and no spaces.';
         } elseif (!$message = passwordProblem($password)) {
             set_time_limit(300);
             foreach (array_filter(array_map('trim', explode(';', preg_replace('/^--.*$/m', '', (string)file_get_contents(PRIVATE_DIR . '/schema.sql'))))) as $sql) {
@@ -55,7 +55,7 @@ try {
 }
 $form = $done ? '<p><a href="index.php">Open the site</a></p>' : '<form method="post" class="short">' . token()
     . field('setup_key', 'Setup key from config.php', '', 'type="password" required') . field('display_name', 'Your name', input('display_name', 80), 'required')
-    . field('handle', 'Profile address', input('handle', 30), 'required', 'Letters, numbers, dashes and underscores.') . field('email', 'Email', input('email'), 'type="email" required')
+    . field('handle', 'Username', input('handle', 30), 'required', 'Shown publicly. 3 to 30 letters, numbers, dashes or underscores, no spaces. For example: micah') . field('email', 'Email', input('email'), 'type="email" required')
     . field('password', 'Password', '', 'type="password" required minlength="10" autocomplete="new-password"', 'At least 10 characters.') . '<button class="go">Set up the site</button></form>';
 echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Set up</title>'
     . '<link rel="stylesheet" href="assets/materialize.min.css"><link rel="stylesheet" href="assets/oona.min.css"><link rel="stylesheet" href="assets/colors.css"><link rel="stylesheet" href="assets/native.css">'
