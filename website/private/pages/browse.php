@@ -234,7 +234,7 @@ function languageDetails(array $l): string
 function bookLinks(string $citation): string
 {
     static $known = null;
-    $known ??= is_file(__DIR__ . '/../book-links.php') ? require __DIR__ . '/../book-links.php' : [];
+    $known ??= is_file(__DIR__ . '/book-links.php') ? require __DIR__ . '/book-links.php' : [];
     [$ref, $kind, $to] = explode(' ', ($known[substr(md5(trim($citation)), 0, 12)] ?? '') . '  ');
     $links = match ($kind) {
         'w' => [[$to, 'Open its page']],
@@ -251,7 +251,7 @@ function bookLinks(string $citation): string
         $title = mb_substr($citation, 0, 150); // Too short to find by title alone.
     }
     $links[] = ['https://www.google.com/search?q=' . rawurlencode($title), 'Search the web for it'];
-    return '<small class="book-links">' . implode(' ', array_map(fn($l) => '<a href="' . e($l[0]) . '" target="_blank" rel="noopener">' . $l[1] . '</a>', $links)) . '</small>';
+    return '<small class="book-links">' . implode(' &nbsp; ', array_map(fn($l) => '<a href="' . e($l[0]) . '" target="_blank" rel="noopener">' . $l[1] . '</a>', $links)) . '</small>';
 }
 
 function page_sources(): array
