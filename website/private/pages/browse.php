@@ -225,9 +225,33 @@ function languageDetails(array $l): string
         $out .= '<details><summary>Dialects on record (' . count($dialects) . ')</summary><p>' . e(implode('; ', $dialects)) . '</p></details>';
     }
     if ($books = $lines('books')) {
-        $out .= '<details><summary>Books and studies (' . count($books) . ')</summary><ul class="plain">' . implode('', array_map(fn($b) => '<li>' . e($b) . '</li>', $books)) . '</ul></details>';
+        $out .= '<details><summary>Books and studies (' . count($books) . ')</summary><ul class="plain">' . implode('', array_map(fn($b) => '<li>' . e($b) . bookLinks($b) . '</li>', $books)) . '</ul></details>';
     }
     return $out;
+}
+
+/** Links under one citation: the work's own page or a library's where one is known, and always a search. */
+function bookLinks(string $citation): string
+{
+    static $known = null;
+    $known ??= is_file(__DIR__ . '/../book-links.php') ? require __DIR__ . '/../book-links.php' : [];
+    [$ref, $kind, $to] = explode(' ', ($known[substr(md5(trim($citation)), 0, 12)] ?? '') . '  ');
+    $links = match ($kind) {
+        'w' => [[$to, 'Open its page']],
+        'g' => [['https://books.google.com/books?id=' . $to, 'Google Books']],
+        'l' => [[$to, 'Library record']],
+        default => [],
+    };
+    if ($ref !== '') {
+        $links[] = ['https://glottolog.org/resource/reference/id/' . $ref, 'Glottolog record'];
+    }
+    // "Surname, First. 1935. Title. Publisher." becomes "Surname Title".
+    $title = preg_match('/^(.+?)\.? \[?\d{4}[^.]*\. (.+?)(?:\. |\.?$)/u', $citation, $m) ? strtok($m[1], ',') . ' "' . trim(str_replace('"', '', $m[2])) . '"' : $citation;
+    if (isset($m[2]) && mb_strlen($m[2]) < 12) {
+        $title = mb_substr($citation, 0, 150); // Too short to find by title alone.
+    }
+    $links[] = ['https://www.google.com/search?q=' . rawurlencode($title), 'Search the web for it'];
+    return '<small class="book-links">' . implode(' ', array_map(fn($l) => '<a href="' . e($l[0]) . '" target="_blank" rel="noopener">' . $l[1] . '</a>', $links)) . '</small>';
 }
 
 function page_sources(): array
