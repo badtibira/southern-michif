@@ -5,13 +5,23 @@ function layout(string $title, string $body, string $class = ''): string
 {
     $me = me();
     $links = [['home', 'Search'], ['nations', 'Tribes'], ['languages', 'Languages'], ['compare', 'Compare'], ['calendar', 'Calendar']];
-    if ($me) {
-        array_push($links, ['branch', 'Start a branch'], ['profile', 'My profile']);
+    $leads = function_exists('myNations') ? myNations() : [];
+    if ($me && $leads && !$me['is_admin']) {
+        // A nation's managers and helpers get a short menu that starts with their own nation.
+        $links = [['ournation', count($leads) === 1 ? 'Our nation' : 'Our nations'], ['home', 'Search'], ['languages', 'Languages'], ['calendar', 'Calendar'], ['guide', 'Help'], ['profile', 'My profile']];
+    } elseif ($me) {
+        if ($leads) {
+            array_unshift($links, ['ournation', 'Our nation']);
+        }
+        $links[] = ['profile', 'My profile'];
         if ($me['is_admin']) {
             $links[] = ['admin', 'Admin'];
         }
     } else {
-        array_push($links, ['login', 'Sign in'], ['signup', 'Join']);
+        $links[] = ['login', 'Sign in'];
+        if (config('signups', true)) {
+            $links[] = ['signup', 'Join'];
+        }
     }
     $here = input('p') ?: 'home';
     $nav = '';
@@ -28,6 +38,8 @@ function layout(string $title, string $body, string $class = ''): string
     if (viewingAs()) {
         $notice = '<div class="practice" role="status">You are using the site as ' . e($me['display_name']) . '.' . form('back', [], '', 'Back to admin', 'inline') . '</div>' . $notice;
     }
+    // The number changes with the file, so browsers never mix an old script with a new page.
+    $asset = fn(string $file) => 'assets/' . $file . '?v=' . @filemtime(dirname((string)$_SERVER['SCRIPT_FILENAME']) . '/assets/' . $file);
     $year = date('Y');
     $t = e($title);
 
@@ -39,15 +51,16 @@ function layout(string $title, string $body, string $class = ''): string
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>$t | Native languages</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Mono&amp;family=Noto+Sans&amp;family=Noto+Sans+Canadian+Aboriginal&amp;family=Noto+Sans+Cherokee&amp;family=Noto+Sans+Osage&amp;display=swap">
-<link rel="stylesheet" href="assets/materialize.min.css">
-<link rel="stylesheet" href="assets/oona.min.css">
-<link rel="stylesheet" href="assets/colors.css">
-<link rel="stylesheet" href="assets/native.css">
+<link rel="stylesheet" href="{$asset('materialize.min.css')}">
+<link rel="stylesheet" href="{$asset('oona.min.css')}">
+<link rel="stylesheet" href="{$asset('colors.css')}">
+<link rel="stylesheet" href="{$asset('native.css')}">
 <link rel="icon" type="image/png" href="assets/favicon.png">
-<script src="assets/curves.js" defer></script>
-<script src="assets/flow.js" defer></script>
-<script src="assets/record.js" defer></script>
-<script src="assets/letters.js" defer></script>
+<script src="{$asset('curves.js')}" defer></script>
+<script src="{$asset('flow.js')}" defer></script>
+<script src="{$asset('record.js')}" defer></script>
+<script src="{$asset('letters.js')}" defer></script>
+<script src="{$asset('easy.js')}" defer></script>
 </head>
 <body class="page-home">
 <canvas id="waves" aria-hidden="true"></canvas>
@@ -69,7 +82,7 @@ function langLink(array $l): string
 {
     return '<a href="' . e(url('language', ['id' => $l['id']])) . '">' . e($l['name']) . '</a>'
         . (!empty($l['handle']) ? ' <span class="by">by ' . personLink($l) . '</span>' : (!empty($l['official']) ? ' <span class="by">the nation’s own</span>' : ''))
-        . (($l['visibility'] ?? '') === 'private' ? ' <span class="tag">private</span>' : '')
+        . (!empty($l['official']) ? (($l['visibility'] ?? 'public') === 'public' ? '' : ' ' . seenBy($l['visibility'])) : (($l['visibility'] ?? '') === 'private' ? ' <span class="tag">private</span>' : ''))
         . (!empty($l['hidden_by_admin']) ? ' <span class="tag">hidden</span>' : '');
 }
 
@@ -123,7 +136,7 @@ function written(array $w): string
 /** Who added and who checked a word. These come from the signed-in accounts, so nobody can type them in. */
 function checkedBy(array $w): string
 {
-    $out = !empty($w['checker']) ? ($w['adder'] ? 'Added by ' . $w['adder'] . ', checked by ' : 'Checked by ') . $w['checker'] : (!empty($w['handle']) ? 'In a personal branch, not checked' : '');
+    $out = !empty($w['checker']) ? ($w['adder'] ? 'Added by ' . $w['adder'] . ', checked by ' : 'Checked by ') . $w['checker'] : (!empty($w['handle']) ? 'From one person’s own version, not checked' : '');
     return ($out !== '' ? '<small>' . e($out) . '</small>' : '') . (!empty($w['questioned']) ? '<span class="tag">questioned</span>' : '');
 }
 

@@ -145,3 +145,51 @@ h3 { font-size: 1.2rem; line-height: 1.4; margin: 1.5rem 0 .5rem; }
 .page-home .tick input { position: static; opacity: 1; pointer-events: auto; flex: none; width: 1.3rem; height: 1.3rem; margin: .15rem 0 0; }
 .page-home .tick span { color: var(--ink); font-size: 1rem; height: auto; line-height: 1.5; }
 .credit { margin: 0 0 1rem; }
+/* Pages for a nation's managers and helpers */
+[hidden] { display: none !important; }
+.page-home strong { font-weight: bold; }
+.page-home .bigs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem; margin: 1.5rem 0 2.5rem; }
+.page-home .bigs li { list-style: none; display: flex; }
+.page-home a.big { flex: 1; background: var(--navy); color: var(--white); border: 0; padding: 1.3rem 1.4rem; min-height: 6.5rem; }
+.page-home a.big:hover { background: var(--ink); }
+.big strong { display: block; font-size: 1.35rem; line-height: 1.3; font-weight: bold; }
+.big span { display: block; margin-top: .3rem; }
+.page-home .todo li { list-style: none; padding: .5rem 0 .5rem 2.2rem; position: relative; }
+.todo li::before { content: ''; position: absolute; left: 0; top: .7rem; width: 1.2rem; height: 1.2rem; box-sizing: border-box; border: 2px solid var(--navy); }
+.todo .done::before { background: var(--navy); }
+.seen { border-left: 4px solid var(--navy); padding: .3rem 0 .3rem 1rem; }
+.start { margin-bottom: 1rem; }
+.start .go { height: auto; min-height: 3rem; line-height: 1.4; padding: .8rem 1.4rem; white-space: normal; text-align: left; }
+.huge { width: 100%; max-width: 34rem; height: 7rem; font-size: 1.5rem; }
+.easy audio, .easy video { width: 100%; max-width: 34rem; margin-bottom: 1.4rem; }
+.easy .field { max-width: 34rem; }
+.levels { border: 0; padding: 0; }
+.levels legend { padding: 0; margin-bottom: .6rem; }
+.levels .tick { margin-bottom: .7rem; cursor: pointer; }
+.page-home .levels .tick input { border-radius: 50%; accent-color: var(--navy); }
+.tag.seen-private { border-color: var(--navy); color: var(--navy); }
+.more { margin: 0 0 1.4rem; }
+.more > summary { margin-bottom: 1rem; }
+.qr { display: block; width: 15rem; max-width: 100%; height: auto; margin: 1rem 0; background: #fff; }
+td .tick { max-width: 22rem; white-space: normal; }
+@media (max-width: 700px) {
+  .page-home .actions .go, .page-home .actions .cta { white-space: normal; height: auto; min-height: 3rem; line-height: 1.4; padding: .8rem 1.2rem; }
+}
+/* The printed guide, on one page */
+.guide .parts { columns: 2; column-gap: 3rem; }
+.guide .parts div { break-inside: avoid; margin-bottom: 1.4rem; }
+.guide .parts h2 { font-size: 1.2rem; margin: 0 0 .3rem; }
+.guide .parts p { margin: 0; }
+@media (max-width: 900px) { .guide .parts { columns: 1; } }
+@media print {
+  @page { margin: 1.4cm; }
+  #waves, .top, footer.container, .screen, .notice, [data-print], .codes ~ .actions { display: none !important; }
+  html, body.page-home, .page-home .sheet { background: #fff !important; }
+  .page-home .container { width: 100%; max-width: none; padding: 0; margin: 0; }
+  .page-home .sheet { padding: 0; margin: 0; }
+  .guide { font-size: 11.5pt; line-height: 1.4; }
+  .guide h1 { font-size: 20pt; margin-bottom: .2rem; }
+  .guide .parts { columns: 2; column-gap: 1cm; }
+  .guide .parts h2 { font-size: 13.5pt; }
+  .guide .parts div { margin-bottom: .8rem; }
+}

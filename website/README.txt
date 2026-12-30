@@ -2,7 +2,10 @@ NATIVE LANGUAGES DATABASE
 Target address: https://youandmetech.com/native
 
 How it is organized
-  Tribe -> its languages -> members' branches -> languages placed under a branch.
+  Tribe -> its languages -> people's own versions -> languages placed under them.
+  Only languages Indigenous to the Americas and Hawaii, and creole or mixed languages that grew here. private/americas.php refuses
+  European names. Basque-Amerindian Pidgin is hidden: Admin > Content can show it again.
+  In the code and database, "branch" means an own version and "keeper" means a nation's manager.
   A language used by several tribes is stored once and linked to each, so shared words still line up.
 
 Folders
@@ -25,14 +28,17 @@ Putting it online (IONOS)
 Trying everything first
   Sign in, turn on two-step sign-in from your profile (admins and nation representatives must have it), then open Admin.
   Admin > Overview lists what still needs fixing on the server.
-  Admin > Practice makes a pretend nation with a keeper, a helper, a member and a visitor. You can use the site as any of them.
+  Admin > Practice makes a pretend nation with a manager, a helper, a member and a visitor. You can use the site as any of them.
   Visitors never see it, and one button removes it all.
 
 Nations
-  A nation shows as confirmed only after an admin approves a request and records who was reached at its government office.
-  Look the office up in the government directories linked on the request, not in the request itself.
-  Confirmation lasts one year. The nation's keeper invites and removes its own members and helpers.
-  Culture items and places start private. Site admins cannot open a nation's private items through the site.
+  Admin > Invite a leader: after confirming the person with their government, fill in who was reached and pass on the link.
+  The link works once, for 14 days, and only for the email address it was made for. The nation shows as confirmed when it is used.
+  People can also ask by themselves. An admin approves the request and records who was reached at the government office.
+  Look the office up in the government directories linked on the page, never in a request itself.
+  Confirmation lasts one year. The nation's managers invite and remove its helpers and members.
+  Everything a nation adds starts on "Only us". It can be changed to "Our members" or "Everyone", item by item.
+  index.php?p=guide is a one-page guide to print. Site admins cannot open a nation's private items through the site.
   Whoever controls the server and database still can, so say so honestly to any nation that asks.
 
 Keeping words right
@@ -41,7 +47,7 @@ Keeping words right
   Checkers are site admins, people an admin adds in a language's Settings, and staff of a confirmed nation that uses the language.
   The names of who added and who checked a word come from their accounts and cannot be typed in.
   Anyone can report a mistake. The word is marked as questioned until a checker settles it.
-  A personal branch is its owner's own work and is marked as not checked. A nation's own database is run by its keepers and helpers.
+  A person's own version is their own work and is marked as not checked. A nation's own word list is run by its managers and helpers.
 
 Writing systems
   Words can be in any writing system. "Letters not on your keyboard" has buttons for accents and marks, syllabics, Cherokee and Osage.
@@ -62,8 +68,18 @@ FamilySearch
   Off until config.php has a key. The address to register with them is https://youandmetech.com/native/familysearch.php
   It shows a person their own tree, leaves out anyone living or not marked as deceased, and saves nothing.
 
+Forgotten passwords and email
+  "Forgot your password?" emails a link that works once, for one hour. Two-step sign-in is still asked for.
+  Email goes out through the hosting account from noreply@youandmetech.com. Admin > Overview can send a test.
+  To use another sender on the same domain, add 'mail_from' => 'name@youandmetech.com' to config.php.
+  Someone who lost their phone and recovery codes: Admin > People > Lost phone, after confirming who they are.
+
+Updating the site
+  Upload the changed files over the old ones, but never config.php. The database updates itself on the first visit.
+  Admin > Overview says whether that worked.
+
 Not built yet
-  Password reset by email (an admin can set a new password from the Admin page) and confirming email addresses.
+  Confirming email addresses when somebody joins without an invitation.
 
 Credits
   Glottolog 5.4 and ASJP Database 21, both CC BY 4.0. Keep the credit in the footer and the Sources page, which also lists what was changed.

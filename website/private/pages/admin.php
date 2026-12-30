@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // The super admin pages. Admins run the site, but what a nation keeps private stays private from them too.
 
-const ADMIN_PAGES = ['admin' => 'Overview', 'claims' => 'Nation requests', 'adminpeople' => 'People', 'adminnations' => 'Nations', 'checks' => 'Words to check', 'admincontent' => 'Content', 'practice' => 'Practice', 'adminlog' => 'Log'];
+const ADMIN_PAGES = ['admin' => 'Overview', 'leaders' => 'Invite a leader', 'claims' => 'Nation requests', 'adminpeople' => 'People', 'adminnations' => 'Nations', 'checks' => 'Words to check', 'admincontent' => 'Content', 'practice' => 'Practice', 'adminlog' => 'Log'];
 
 function adminNav(): string
 {
@@ -28,7 +28,14 @@ function adminPage(string $title, string $body): array
 
 function page_admin(): array
 {
-    needAdmin();
+    $me = needAdmin();
+    if (posted() && input('do') === 'testmail') {
+        if (!allowed('testmail', (string)$me['id'], 5, 3600)) {
+            stop('You have sent several test emails. Try again in an hour.');
+        }
+        $sent = sendMail($me['email'], 'Test from the Native languages site', "This is the test you asked for. Email from the site works, so people can reset a forgotten password.");
+        go('admin', [], $sent ? 'The server took the test email. Look in your inbox, and in junk or spam.' : 'The server refused to send the email. Forgotten passwords have to be reset under People for now.');
+    }
     $counts = row("SELECT (SELECT COUNT(*) FROM users WHERE practice = 0) people, (SELECT COUNT(*) FROM nations WHERE practice = 0) nations, (SELECT COUNT(*) FROM nations WHERE practice = 0 AND confirmed_until >= CURDATE()) `nations confirmed`,
         (SELECT COUNT(*) FROM languages) languages, (SELECT COUNT(*) FROM words WHERE draft = 0) words, (SELECT COUNT(*) FROM words WHERE draft = 1) `words to check`, (SELECT COUNT(*) FROM culture_items) `culture items`, (SELECT COUNT(*) FROM events) events");
     $boxes = '';
@@ -46,6 +53,7 @@ function page_admin(): array
         ['PHP version', PHP_VERSION_ID >= 80100, PHP_VERSION],
         ['PHP parts the site uses', !$missing, $missing ? 'Missing: ' . implode(', ', $missing) : 'All there'],
         ['Database', true, (string)value('SELECT VERSION()')],
+        ['Database is up to date', databaseVersion() >= DATABASE_VERSION, databaseVersion() >= DATABASE_VERSION ? 'Yes' : 'No. The database account may not be allowed to add columns.'],
         ['Recordings can be saved', $writes, $writes ? 'Yes' : 'No. The server cannot write to the media folder.'],
         ['Setup page removed', !is_file(dirname((string)$_SERVER['SCRIPT_FILENAME']) . '/setup.php'), is_file(dirname((string)$_SERVER['SCRIPT_FILENAME']) . '/setup.php') ? 'Delete setup.php from the server.' : 'Yes'],
         ['Setup key emptied', config('setup_key') === '', config('setup_key') === '' ? 'Yes' : 'Empty setup_key in config.php.'],
@@ -58,6 +66,7 @@ function page_admin(): array
     $list .= '<tr><td>New profiles</td><td>' . (config('signups', true) ? 'Open' : 'Closed') . '</td><td>Set in config.php.</td></tr>'
         . '<tr><td>FamilySearch</td><td>' . (config('familysearch_key') ? 'On' : 'Off') . '</td><td>' . (config('familysearch_key') ? (config('familysearch_live', false) ? 'Live' : 'Test data') : 'Needs a key from FamilySearch.') . '</td></tr>'
         . '<tr><td>Recordings and files</td><td>' . megabytes($used) . '</td><td>' . number_format((int)config('nation_storage_mb', 2048)) . ' MB allowed for each nation</td></tr>';
+    $list .= '<tr><td>Email</td><td>From ' . e(mailFrom()) . '</td><td>' . form('admin', [], '<input type="hidden" name="do" value="testmail">', 'Send me a test email', 'inline') . '</td></tr>';
     return adminPage('Overview', '<dl class="counts">' . $boxes . '</dl><h2>Site check</h2><div class="scroll"><table><tbody>' . $list . '</tbody></table></div>');
 }
 
@@ -79,6 +88,17 @@ function page_adminpeople(): array
                 run('UPDATE users SET is_admin = 1 - is_admin WHERE id = ?', [$u['id']]);
                 logAdmin(($u['is_admin'] ? 'Removed admin from ' : 'Made admin: ') . $u['handle']);
                 break;
+            case 'unstep':
+                if (input('sure') !== '1') {
+                    stop('Tick the box first, to say you confirmed who is asking.');
+                }
+                if ($u['is_admin']) {
+                    stop('An admin’s two-step sign-in cannot be turned off here.');
+                }
+                run('UPDATE users SET step_secret = NULL, step_last = 0, recovery_codes = NULL WHERE id = ?', [$u['id']]);
+                logAdmin('Turned off two-step sign-in for ' . $u['handle'] . ', who lost their phone');
+                $notice = '<p class="notice">Two-step sign-in is off for ' . e($u['display_name']) . '. They can sign in with their password and set it up again. They cannot change a nation’s records until they do.</p>';
+                break;
             case 'password':
                 $new = bin2hex(random_bytes(8));
                 run('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $u['id']]);
@@ -93,7 +113,7 @@ function page_adminpeople(): array
     $list = '';
     foreach (array_slice($found, 0, 50) as $u) {
         $do = fn(string $what, string $label) => form('adminpeople', ['q' => $q, 'page' => $at], '<input type="hidden" name="user" value="' . $u['id'] . '"><input type="hidden" name="do" value="' . $what . '">', $label, 'inline');
-        $list .= '<tr><td>' . personLink($u) . ($u['is_admin'] ? ' <span class="tag">admin</span>' : '') . ($u['suspended'] ? ' <span class="tag">suspended</span>' : '') . '<small>' . e($u['email']) . '</small></td><td>' . ($u['step_secret'] === null ? 'Password only' : 'Two-step') . '</td><td>'
+        $list .= '<tr><td>' . personLink($u) . ($u['is_admin'] ? ' <span class="tag">admin</span>' : '') . ($u['suspended'] ? ' <span class="tag">suspended</span>' : '') . '<small>' . e($u['email']) . '</small></td><td>' . ($u['step_secret'] === null ? 'Password only' : 'Two-step' . ($u['is_admin'] ? '' : '<details><summary>Lost phone</summary>' . form('adminpeople', ['q' => $q, 'page' => $at], '<input type="hidden" name="user" value="' . $u['id'] . '"><input type="hidden" name="do" value="unstep"><label class="tick"><input type="checkbox" name="sure" value="1" required> <span>I called their nation’s office, using the official directory, and confirmed it is them.</span></label>', 'Turn off two-step', '') . '</details>')) . '</td><td>'
             . ((int)$u['id'] === (int)$me['id'] ? 'You' : $do('suspend', $u['suspended'] ? 'Restore' : 'Suspend') . $do('password', 'New password') . $do('admin', $u['is_admin'] ? 'Remove admin' : 'Make admin')) . '</td></tr>';
     }
     return adminPage('People', $notice . filterForm('adminpeople', $q, 'Name, username or email') . '<div class="scroll"><table><thead><tr><th>Person</th><th>Sign-in</th><th></th></tr></thead><tbody>' . $list . '</tbody></table></div>' . pager('adminpeople', ['q' => $q], $at, count($found) > 50));
@@ -140,7 +160,7 @@ function page_adminnations(): array
     if ($n) {
         $people = '';
         foreach (rows('SELECT p.role, u.id, u.handle, u.display_name FROM nation_people p JOIN users u ON u.id = p.user_id WHERE p.nation_id = ? ORDER BY p.role', [$n['id']]) as $p) {
-            $people .= '<li>' . personLink($p) . ', ' . $p['role'] . form('adminnations', ['id' => $n['id']], '<input type="hidden" name="do" value="removeperson"><input type="hidden" name="user" value="' . $p['id'] . '">', 'Remove', 'inline') . '</li>';
+            $people .= '<li>' . personLink($p) . ', ' . strtolower(ROLES[$p['role']]) . form('adminnations', ['id' => $n['id']], '<input type="hidden" name="do" value="removeperson"><input type="hidden" name="user" value="' . $p['id'] . '">', 'Remove', 'inline') . '</li>';
         }
         return adminPage($n['name'], '<p>' . nationLink(['name' => 'Open its section'] + $n) . '. ' . (isConfirmed($n) ? 'Confirmed until ' . date('F j, Y', strtotime($n['confirmed_until'])) . '.' : 'Not confirmed.') . '</p>' . problem($error) . $fields
             . '<h2>Its people</h2>' . ($people ? '<ul class="plain">' . $people . '</ul>' : '<p>Nobody yet.</p>') . (isConfirmed($n) ? form('adminnations', ['id' => $n['id']], '<input type="hidden" name="do" value="end">', 'End the confirmation now', 'inline') : ''));
@@ -184,8 +204,8 @@ function page_admincontent(): array
         return '<h2>' . $title . '</h2>' . ($list ? '<div class="scroll"><table><tbody>' . $list . '</tbody></table></div>' : '<p>None yet.</p>');
     };
     return adminPage('Content', '<p>The newest public things, in case one has to be taken down. What nations and people keep private is not shown to admins.</p>'
-        . $part('language', 'Branches', "SELECT l.id, l.name, l.hidden_by_admin, COALESCE(u.display_name, n.name) whose FROM languages l " . LANG_JOINS . " WHERE l.visibility = 'public' AND (l.owner_id IS NOT NULL OR l.official = 1) ORDER BY l.id DESC LIMIT 50", 'name')
-        . $part('item', 'Culture', "SELECT i.id, i.title, i.hidden_by_admin, n.name whose FROM culture_items i JOIN nations n ON n.id = i.nation_id WHERE i.visibility = 'public' ORDER BY i.id DESC LIMIT 50", 'title')
+        . $part('language', 'People’s and nations’ own versions', "SELECT l.id, l.name, l.hidden_by_admin, COALESCE(u.display_name, n.name) whose FROM languages l " . LANG_JOINS . " WHERE l.visibility = 'public' AND (l.owner_id IS NOT NULL OR l.official = 1) ORDER BY l.id DESC LIMIT 50", 'name')
+        . $part('item', 'Recordings and culture', "SELECT i.id, i.title, i.hidden_by_admin, n.name whose FROM culture_items i JOIN nations n ON n.id = i.nation_id WHERE i.visibility = 'public' ORDER BY i.id DESC LIMIT 50", 'title')
         . $part('event', 'Events', "SELECT v.id, v.title, v.hidden_by_admin, COALESCE(n.name, 'Site') whose FROM events v LEFT JOIN nations n ON n.id = v.nation_id WHERE v.visibility = 'public' ORDER BY v.id DESC LIMIT 50", 'title')
         . '<h2>Hide or show any language</h2>' . form('admincontent', [], field('hide', 'Language', '', 'list="languages" required') . languageList(), 'Hide or show', 'short'));
 }
@@ -202,7 +222,7 @@ function page_adminlog(): array
 
 // ---- Practice: a pretend nation with pretend people, so everything can be tried safely ----
 
-const PRACTICE = ['keeper' => 'Speaks for the practice nation. Can do everything there.', 'helper' => 'Can add and change words, recordings and events.', 'member' => 'Can see what is set to Members.', 'visitor' => 'An ordinary person. Can ask to speak for the practice nation.'];
+const PRACTICE = ['keeper' => 'Speaks for the practice nation. Can do everything there.', 'helper' => 'Can add and change words, recordings and events.', 'member' => 'Can see what is set to “Our members”.', 'visitor' => 'An ordinary person. Can ask to speak for the practice nation.'];
 
 function clearPractice(): void
 {
@@ -222,7 +242,7 @@ function page_practice(): array
         if (input('do') === 'view') {
             $u = row('SELECT id, display_name FROM users WHERE practice = 1 AND id = ?', [(int)input('user')]) ?? stop('Start practice first.');
             $_SESSION['as'] = (int)$u['id'];
-            go('profile');
+            go('start');
         }
         clearPractice();
         if (input('do') === 'start') {
@@ -231,7 +251,7 @@ function page_practice(): array
             $id = (int)db()->lastInsertId();
             foreach (array_keys(PRACTICE) as $role) {
                 // '!' matches no password, so nobody can sign in to these. Admins switch to them instead.
-                run('INSERT INTO users (handle, display_name, email, password_hash, step_secret, practice) VALUES (?, ?, ?, ?, ?, 1)', ["practice-$role", 'Practice ' . $role, "practice-$role@example.invalid", '!', base32(random_bytes(20))]);
+                run('INSERT INTO users (handle, display_name, email, password_hash, step_secret, practice) VALUES (?, ?, ?, ?, ?, 1)', ["practice-$role", 'Practice ' . strtolower(ROLES[$role] ?? $role), "practice-$role@example.invalid", '!', base32(random_bytes(20))]);
                 if ($role !== 'visitor') {
                     run('INSERT INTO nation_people (nation_id, user_id, role) VALUES (?, ?, ?)', [$id, (int)db()->lastInsertId(), $role]);
                 }
@@ -250,7 +270,7 @@ function page_practice(): array
         $list .= '<tr><td>' . e($u['display_name']) . '</td><td>' . (PRACTICE[substr($u['handle'], 9)] ?? '') . '</td><td>' . form('practice', [], '<input type="hidden" name="do" value="view"><input type="hidden" name="user" value="' . $u['id'] . '">', 'Use the site as this person', 'inline') . '</td></tr>';
     }
     return adminPage('Practice', '<p>Practice is on. Only admins can see ' . nationLink($n) . ' and what these people make.</p><div class="scroll"><table><tbody>' . $list . '</tbody></table></div>'
-        . '<h2>Try these</h2><ul class="steps"><li>As the visitor, ask to speak for Practice Nation. Then come back and approve it under Nation requests.</li><li>As the keeper, add a song, record a sound, and set who can see it.</li><li>As the member, check that private things do not show.</li><li>As the helper, add words and an event.</li></ul>'
+        . '<h2>Try these</h2><ul class="steps"><li>As the visitor, ask to speak for Practice Nation. Then come back and approve it under Nation requests.</li><li>As the manager, use the big buttons to add a word, record a speaker and add an event.</li><li>As the member, check that private things do not show.</li><li>As the helper, add words and an event.</li></ul>'
         . form('practice', [], '<input type="hidden" name="do" value="clear">', 'Remove everything from practice', 'inline'));
 }
 

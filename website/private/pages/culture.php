@@ -1,14 +1,14 @@
 <?php
 declare(strict_types=1);
 
-const KINDS = ['language' => 'Language recording', 'song' => 'Song', 'story' => 'Story or oral history', 'art' => 'Art', 'place' => 'Place', 'document' => 'Document or writing', 'other' => 'Something else'];
+const KINDS = ['language' => 'Words or talking', 'song' => 'Song', 'story' => 'Story or oral history', 'art' => 'Art', 'place' => 'Place', 'document' => 'Document or writing', 'other' => 'Something else'];
 
 function itemList(array $items): string
 {
     $out = '<div class="scroll"><table><thead><tr><th>Title</th><th>Kind</th><th>Seen by</th></tr></thead><tbody>';
     foreach ($items as $i) {
         $out .= '<tr><td><a href="' . e(url('item', ['id' => $i['id']])) . '">' . e($i['title']) . '</a>' . ($i['people'] ? '<small>' . e($i['people']) . '</small>' : '') . '</td><td>' . KINDS[$i['kind']]
-            . ($i['files'] ? '<small>' . $i['files'] . ((int)$i['files'] === 1 ? ' file' : ' files') . '</small>' : '') . '</td><td>' . ucfirst($i['visibility']) . '</td></tr>';
+            . ($i['files'] ? '<small>' . $i['files'] . ((int)$i['files'] === 1 ? ' file' : ' files') . '</small>' : '') . '</td><td>' . LEVEL_NAMES[$i['visibility']] . '</td></tr>';
     }
     return $out . '</tbody></table></div>';
 }
@@ -40,7 +40,7 @@ function page_item(): array
             go('nation', ['id' => $n['id']], 'Changed.');
         }
         if (!$staff) {
-            stop('Only the nation’s keepers and helpers can do that.', 403);
+            stop('Only the nation’s managers and helpers can do that.', 403);
         }
         if (input('do') === 'dropfile') {
             dropFiles((int)$i['id'], (int)input('file'));
@@ -52,7 +52,7 @@ function page_item(): array
             go('nation', ['id' => $n['id']], $i['title'] . ' was deleted.');
         }
     }
-    $out = '<section class="sheet"><h1>' . e($i['title']) . '</h1><p>' . KINDS[$i['kind']] . ', kept by ' . nationLink($n) . ' <span class="tag">' . $i['visibility'] . '</span>' . ($i['hidden_by_admin'] ? ' <span class="tag">hidden by an admin</span>' : '') . '</p>'
+    $out = '<section class="sheet"><h1>' . e($i['title']) . '</h1><p>' . KINDS[$i['kind']] . ', kept by ' . nationLink($n) . ' ' . seenBy($i['visibility']) . ($i['hidden_by_admin'] ? ' <span class="tag">hidden by an admin</span>' : '') . '</p>'
         . ($i['people'] ? '<p>' . e($i['people']) . ($i['made_on'] ? ', ' . e($i['made_on']) : '') . '</p>' : ($i['made_on'] ? '<p>' . e($i['made_on']) . '</p>' : ''));
     foreach (rows('SELECT * FROM culture_files WHERE item_id = ? ORDER BY id', [$i['id']]) as $f) {
         $src = e(url('file', ['id' => $f['id']]));
@@ -65,9 +65,13 @@ function page_item(): array
         } . '<figcaption>' . ($type === 'audio' || $type === 'video' || $type === 'image' ? e($f['name']) : '<a href="' . $src . '" download>' . e($f['name']) . '</a>') . ', ' . megabytes((int)$f['bytes'])
             . ($staff ? form('item', ['id' => $i['id']], '<input type="hidden" name="do" value="dropfile"><input type="hidden" name="file" value="' . $f['id'] . '">', 'Delete file', 'inline') : '') . '</figcaption></figure>';
     }
+    $sound = (bool)value("SELECT 1 FROM culture_files WHERE item_id = ? AND (mime LIKE 'audio/%' OR mime LIKE 'video/%') LIMIT 1", [$i['id']]);
+    if ($staff && $sound) {
+        $out .= '<p><a class="cta" href="' . e(url('typeup', ['id' => $i['id']])) . '">' . ($i['body'] ? 'Change what is typed up' : 'Type it up') . '</a></p>';
+    }
     $out .= $i['body'] ? '<p>' . nl2br(e($i['body'])) . '</p>' : '';
     if ($i['latitude'] !== null && canSeeLevel((int)$n['id'], $i['place_visibility'])) {
-        $out .= '<p>Location: ' . (float)$i['latitude'] . ', ' . (float)$i['longitude'] . ' <span class="tag">' . $i['place_visibility'] . '</span></p>';
+        $out .= '<p>Location: ' . (float)$i['latitude'] . ', ' . (float)$i['longitude'] . ' ' . seenBy($i['place_visibility']) . '</p>';
     }
     if ($i['language_id']) {
         $args = [$i['language_id']];
@@ -80,7 +84,7 @@ function page_item(): array
             . '<p>Sound, video, pictures, PDF or plain text, up to ' . (int)config('file_max_mb', 500) . ' MB each. Location details that phones hide in photos, sound and video are removed.</p>'
             . '<p class="actions"><button type="button" class="go" data-record="audio">Record sound</button><button type="button" class="go" data-record="video">Record video</button><label class="go">Choose a file<input type="file" class="sr" data-upload accept="audio/*,video/*,image/jpeg,image/png,image/webp,application/pdf,text/plain"></label></p>'
             . '<video class="live" muted playsinline hidden></video><p data-status role="status"></p><p>' . megabytes(nationBytes((int)$n['id'])) . ' of ' . number_format($limit) . ' MB used by this nation.</p></div>'
-            . '<p class="actions"><a class="cta" href="' . e(url('edititem', ['id' => $i['id']])) . '">Edit details</a></p>'
+            . '<p class="actions"><a class="cta" href="' . e(url('edititem', ['id' => $i['id']])) . '">Edit details, or change who can see it</a></p>'
             . form('item', ['id' => $i['id']], '<input type="hidden" name="do" value="delete">', 'Delete this and its files for good', 'inline');
     } elseif (me() && me()['is_admin'] && $i['visibility'] === 'public') {
         $out .= form('item', ['id' => $i['id']], '<input type="hidden" name="do" value="hide">', $i['hidden_by_admin'] ? 'Show again' : 'Hide from the public', 'inline');
@@ -103,7 +107,7 @@ function itemForm(array $n, ?array $i): array
 {
     needMe();
     if (!isStaff($n)) {
-        stop('Only the nation’s confirmed keepers and helpers can do that.', 403);
+        stop('Only the nation’s managers and helpers can do that.', 403);
     }
     $v = $i ?? ['kind' => 'language', 'title' => '', 'body' => '', 'people' => '', 'made_on' => '', 'language_id' => null, 'consent' => '', 'visibility' => 'private', 'latitude' => '', 'longitude' => '', 'place_visibility' => 'private'];
     $language = $v['language_id'] && value('SELECT 1 FROM languages WHERE id = ?', [$v['language_id']]) ? '#' . $v['language_id'] : '';
@@ -135,16 +139,17 @@ function itemForm(array $n, ?array $i): array
             go('item', ['id' => (int)db()->lastInsertId()], 'Saved. Now add a recording or file, if there is one.');
         }
     }
-    return [$i ? 'Edit details' : 'Add to the culture database', '<section class="sheet"><h1>' . ($i ? 'Edit ' . e($i['title']) : 'Add to the culture database') . '</h1><p>Kept by ' . nationLink($n) . '</p>' . problem($error)
+    return [$i ? 'Edit details' : 'Add a story, song, picture or document', '<section class="sheet"><h1>' . ($i ? 'Edit ' . e($i['title']) : 'Add a story, song, picture or document') . '</h1><p>Kept by ' . nationLink($n) . '</p>' . problem($error)
         . form($i ? 'edititem' : 'additem', $i ? ['id' => $i['id']] : ['nation' => $n['id']], choose('kind', 'What is it?', KINDS, $v['kind']) . field('title', 'Title', $v['title'], 'required maxlength="190"')
-            . field('people', 'Who is speaking, singing or made it', $v['people'], 'maxlength="255"') . field('made_on', 'When', $v['made_on'], 'maxlength="60"')
-            . field('language', 'Language', $language, 'list="languages" autocomplete="off"', 'Optional. Start typing and pick from the list.') . languageList()
+            . field('people', 'Who is speaking, singing or made it', $v['people'], 'maxlength="255"')
             . '<div class="field"><label for="f-body">Words, story or description</label><textarea id="f-body" name="body" rows="10">' . e($v['body']) . '</textarea></div>'
-            . field('consent', 'Who agreed to this being recorded and kept here?', $v['consent'], 'required maxlength="255"', 'Name the person or family, and how they agreed. Only the nation’s keepers and helpers see this.')
-            . choose('visibility', 'Who can see it?', LEVELS, $v['visibility'])
-            . '<fieldset class="place"><legend>Location (optional)</legend><p>Public locations can put burial grounds and sacred places at risk. The location has its own setting and starts private, even when the rest is public.</p>'
+            . field('consent', 'Who agreed to this being recorded and kept here?', $v['consent'], 'required maxlength="255"', 'Name the person or family, and how they agreed. Only our managers and helpers see this.')
+            . whoSees('visibility', 'Who can see it?', $v['visibility'])
+            . '<details class="more"' . ($v['made_on'] || $language || (string)$v['latitude'] !== '' || (string)$v['longitude'] !== '' ? ' open' : '') . '><summary>More details: when, language, location</summary>' . field('made_on', 'When', $v['made_on'], 'maxlength="60"')
+            . field('language', 'Language', $language, 'list="languages" autocomplete="off"', 'Optional. Start typing and pick from the list.') . languageList()
+            . '<fieldset class="place"><legend>Location (optional)</legend><p>Public locations can put burial grounds and sacred places at risk. The location has its own setting and starts on “Only us”, even when the rest is public.</p>'
             . field('latitude', 'Latitude', (string)$v['latitude'], 'inputmode="decimal"') . field('longitude', 'Longitude', (string)$v['longitude'], 'inputmode="decimal"')
-            . '<button type="button" class="as-link" data-locate>Use where I am now</button>' . choose('place_visibility', 'Who can see the location?', LEVELS, $v['place_visibility']) . '</fieldset>', $i ? 'Save details' : 'Save and add recordings', 'short') . '</section>'];
+            . '<button type="button" class="as-link" data-locate>Use where I am now</button>' . whoSees('place_visibility', 'Who can see the location?', $v['place_visibility']) . '</fieldset></details>', $i ? 'Save details' : 'Save and add recordings', 'short') . '</section>'];
 }
 
 function page_file(): array
@@ -170,7 +175,7 @@ function page_upload(): array
         $i = item((int)input('item'));
         $n = nation((int)$i['nation_id']);
         if (!isStaff($n)) {
-            stop('Only the nation’s confirmed keepers and helpers can add files.', 403);
+            stop('Only the nation’s managers and helpers can add files.', 403);
         }
         $key = input('key', 32);
         $at = (int)input('at');

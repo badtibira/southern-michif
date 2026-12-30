@@ -74,13 +74,14 @@ function readWord(): array
 }
 
 /** Fields that say where a word comes from. The person's own name is recorded from their account instead. */
-function creditFields(array $v): string
+function creditFields(array $v, bool $notes = false): string
 {
     return field('speaker', 'Speaker', $v['speaker'], 'maxlength="190"', 'Who says it this way. Name people only if they agreed to be named here.')
-        . field('source', 'Source', $v['source'], 'maxlength="500"', 'A book, a website, or “family knowledge”.') . field('source_place', 'Page or place in the source', $v['source_place'], 'maxlength="190"')
+        . field('source', 'Source', $v['source'], 'maxlength="500"', 'A book, a website, or “family knowledge”.')
+        . '<details class="more"' . (array_filter([$v['source_place'], $v['source_url'], $v['variety'], $v['notes'] ?? '', $v['by_sound'], $v['reuse_terms'] !== 'unknown']) ? ' open' : '') . '><summary>More details</summary>' . field('source_place', 'Page or place in the source', $v['source_place'], 'maxlength="190"')
         . field('source_url', 'Link', (string)$v['source_url'], 'type="url" maxlength="500"') . choose('reuse_terms', 'How may others use it?', REUSE, $v['reuse_terms'])
-        . field('variety', 'Variety or dialect', $v['variety'], 'maxlength="120"')
-        . choose('by_sound', 'How is it written?', ['0' => 'In a spelling or writing system people use', '1' => 'By sound, the way linguists note it'], (string)$v['by_sound']);
+        . field('variety', 'Dialect', $v['variety'], 'maxlength="120"')
+        . choose('by_sound', 'How is it written?', ['0' => 'In a spelling or writing system people use', '1' => 'By sound, the way linguists note it'], (string)$v['by_sound']) . ($notes ? area('notes', 'Notes', (string)$v['notes']) : '') . '</details>';
 }
 
 function promise(): string
@@ -102,7 +103,7 @@ function page_word(): array
     $edit = canEdit($l);
     $mine = $w && $w['draft'] && (int)$w['added_by'] === (int)$me['id'];
     if (!$edit && !($shared && (!$w || $mine))) {
-        stop($shared ? 'Only people who check this language can change its words. You can report a mistake instead.' : 'Only the owner and invited editors can change words here. You can branch the language instead.', 403);
+        stop($shared ? 'Only people who check this language can change its words. You can report a mistake instead.' : 'Only the people who keep this list can change words here. You can start your own version instead.', 403);
     }
     $back = $edit || !$w ? url('language', ['id' => $l['id']]) : url('checks');
     $here = $w ? ['id' => $w['id']] : ['language' => $l['id']];
@@ -138,10 +139,10 @@ function page_word(): array
     $meanings = '<datalist id="meanings">' . implode('', array_map(fn($m) => '<option value="' . e($m['meaning']) . '">', rows('SELECT meaning FROM meanings ORDER BY meaning LIMIT 3000'))) . '</datalist>';
     $title = $w ? 'Edit ' . $w['word'] : ($shared ? 'Suggest a word' : 'Add a word');
     return [$title, '<section class="sheet"><h1>' . e($title) . '</h1><p><a href="' . e($back) . '">Back' . ($edit || !$w ? ' to ' . e($l['name']) : '') . '</a></p>'
-        . ($shared ? '<p>' . e($l['name']) . ' is shared by everyone, so a second person checks each word before it shows.</p>' : '') . problem($error)
+        . ($shared ? '<p>' . e($l['name']) . ' is shared by everyone, so a second person checks each word before it shows. Leave out plain European words. One belongs here only if it is part of a creole or mixed language, such as Michif.</p>' : '') . problem($error)
         . form('word', $here, field('word', 'Word', $v['word'], 'required maxlength="190" autocapitalize="off" autocorrect="off" spellcheck="false"', 'Any spelling or writing system.') . letterPad('word')
             . field('meaning', 'Meaning in English', $v['meaning'], 'required maxlength="190" list="meanings"', 'Pick one from the list when it fits, so your word lines up with other languages.') . $meanings
-            . creditFields($v) . area('notes', 'Notes', (string)$v['notes']) . ($shared ? promise() : ''), $w ? 'Save word' : ($shared ? 'Send word' : 'Add word'), 'short')
+            . creditFields($v, true) . ($shared ? promise() : ''), $w ? 'Save word' : ($shared ? 'Send word' : 'Add word'), 'short')
         . ($w ? form('word', $here, '<input type="hidden" name="do" value="delete">', 'Delete this word', 'inline') : '') . '</section>'];
 }
 
@@ -152,7 +153,7 @@ function page_addlist(): array
     $l = language((int)input('language'));
     $shared = isShared($l);
     if (!$shared && !canEdit($l)) {
-        stop('Only the owner and invited editors can add words here. You can branch the language instead.', 403);
+        stop('Only the people who keep this list can add words here. You can start your own version instead.', 403);
     }
     $v = EMPTY_WORD;
     $list = '';
@@ -206,7 +207,7 @@ function page_addlist(): array
     $title = $shared ? 'Suggest a list of words' : 'Add a list of words';
     return [$title, '<section class="sheet"><h1>' . $title . '</h1><p><a href="' . e(url('language', ['id' => $l['id']])) . '">Back to ' . e($l['name']) . '</a></p>'
         . '<p>Put one word on each line, then its English meaning. Copy two columns from a spreadsheet, or type them like this: <strong>word = meaning</strong>. Everything else on this page applies to the whole list, so send one list for each speaker or source.</p>'
-        . ($shared ? '<p>A second person checks each word before it shows.</p>' : '') . $wrong
+        . ($shared ? '<p>A second person checks each word before it shows. Leave out plain European words. One belongs here only if it is part of a creole or mixed language, such as Michif.</p>' : '') . $wrong
         . form('addlist', ['language' => $l['id']], area('list', 'Words and meanings', $list) . letterPad('list') . creditFields($v) . ($shared ? promise() : ''), $shared ? 'Send list' : 'Add list', 'short') . '</section>'];
 }
 
@@ -260,7 +261,7 @@ function page_checks(): array
         WHERE l.id IN (" . marks($ids) . ") AND $open ORDER BY w.draft, l.name, w.id LIMIT 51", $ids) : [];
     foreach (array_slice($found, 0, 50) as $w) {
         $hidden = '<input type="hidden" name="word" value="' . $w['id'] . '"><input type="hidden" name="do" value="%s">';
-        $facts = array_filter(['Speaker' => $w['speaker'], 'Source' => $w['source'] . ($w['source_place'] ? ', ' . $w['source_place'] : ''), 'Variety' => $w['variety'], 'Terms' => REUSE[$w['reuse_terms']], 'Notes' => (string)$w['notes'], 'Sent by' => (string)$w['adder']]);
+        $facts = array_filter(['Speaker' => $w['speaker'], 'Source' => $w['source'] . ($w['source_place'] ? ', ' . $w['source_place'] : ''), 'Dialect' => $w['variety'], 'Terms' => REUSE[$w['reuse_terms']], 'Notes' => (string)$w['notes'], 'Sent by' => (string)$w['adder']]);
         $list .= '<div class="check"><h3>' . e(written($w)) . ' <span class="by">' . e($w['meaning']) . '</span></h3><p>' . langLink(['id' => $w['language_id']] + $w) . '</p>';
         foreach ($facts as $k => $x) {
             $list .= '<p>' . $k . ': ' . e($x) . ($k === 'Source' && $w['source_url'] ? ' <a href="' . e($w['source_url']) . '" rel="noopener nofollow">Open the source</a>' : '') . '</p>';
@@ -284,7 +285,7 @@ function page_checks(): array
                    WHERE w.added_by = ? AND w.draft > 0 ORDER BY w.draft DESC, w.id DESC LIMIT 100', [$me['id']]) as $w) {
         $sent .= '<tr><td class="word">' . e(written($w)) . '</td><td>' . e($w['meaning']) . '</td><td>' . e($w['name']) . '</td><td>' . ((int)$w['draft'] === 2 ? 'Declined: ' . e($w['check_note']) : 'Waiting') . '</td><td><a href="' . e(url('word', ['id' => $w['id']])) . '">Edit<span class="sr"> ' . e($w['word']) . '</span></a></td></tr>';
     }
-    $body = '<p>Approve a word only if you know the language or have looked at the source, and the speaker and source are named correctly. Your name is recorded with it. Nobody can approve their own word.</p>'
+    $body = '<p>Approve a word only if you know the language or have looked at the source, and the speaker and source are named correctly. Decline plain European words, unless they are part of a creole or mixed language. Your name is recorded with each answer. Nobody can approve their own word.</p>'
         . ($list ?: '<p>Nothing is waiting for you.</p>') . (count($found) > 50 ? '<p>More will show as you finish these.</p>' : '')
         . placeRequests() . ($sent ? '<h2>Words you sent</h2><div class="scroll"><table><tbody>' . $sent . '</tbody></table></div>' : '');
     return $me['is_admin'] ? adminPage('Words to check', $body) : ['Words to check', '<section class="sheet"><h1>Words to check</h1>' . $body . '</section>'];
@@ -317,6 +318,8 @@ function page_missing(): array
     if (posted()) {
         if (input('name', 150) === '' || input('country', 60) === '' || input('source', 500) === '') {
             $error = 'Fill in the name, the country and how you know about it.';
+        } elseif (input('kind') === 'language' && $error = nameProblem(input('name', 150))) {
+            // Said above the form.
         } elseif (!allowed('missing', (string)$me['id'], 20, 86400)) {
             $error = 'You have sent 20 today. Try again tomorrow.';
         } else {
@@ -324,7 +327,7 @@ function page_missing(): array
             go(input('kind') === 'language' ? 'languages' : 'nations', [], 'Thank you. A site admin will look at it.');
         }
     }
-    return ['Something missing', '<section class="sheet"><h1>What is missing?</h1><p>Every Native people and language belongs here, whether or not a government recognizes the tribe. Look for it first under another name.</p>' . problem($error)
+    return ['Something missing', '<section class="sheet"><h1>What is missing?</h1><p>Every Native people and language belongs here, whether or not a government recognizes the tribe. Look for it first under another name.</p><p>' . AMERICAS_RULE . '</p>' . problem($error)
         . form('missing', [], choose('kind', 'What is it?', ['tribe' => 'A tribe, nation or people', 'language' => 'A language'], input('kind') ?: 'tribe') . field('name', 'Name', input('name', 150), 'required maxlength="150"', 'The name its own people use, if you know it.') . letterPad('name')
             . field('country', 'Country', input('country', 60), 'required maxlength="60"') . field('region', 'State, province or region', input('region', 120), 'maxlength="120"')
             . field('source', 'How do you know about it?', input('source', 500), 'required maxlength="500"', 'For example, you belong to it, or a book or website.'), 'Send', 'short') . '</section>'];
@@ -350,6 +353,9 @@ function placeDecision(): array
     needAdmin();
     $r = row('SELECT * FROM missing_places WHERE id = ?', [(int)input('place')]) ?? stop('That one is already done.', 404);
     if (input('add') === '1') {
+        if ($r['kind'] === 'language' && $wrong = nameProblem($r['name'])) {
+            stop($wrong . ' Decline this one instead.');
+        }
         if (value($r['kind'] === 'tribe' ? 'SELECT 1 FROM nations WHERE name = ? AND country = ?' : 'SELECT 1 FROM languages WHERE name = ? AND owner_id IS NULL AND official = 0 AND ? <> \'\'', [$r['name'], $r['country']])) {
             stop($r['name'] . ' is already on the site. Decline this one instead.');
         }

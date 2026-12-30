@@ -11,7 +11,28 @@ const DIRECTORIES = [
     'Practice'      => ['Practice only', '', 'There is no real government to call. Write anything here.'],
 ];
 
-const LEVELS = ['private' => 'Private: only the nation’s keepers and helpers', 'members' => 'Members: people the nation has added', 'public' => 'Public: everyone'];
+const LEVELS = ['private' => 'Only us: our managers and helpers', 'members' => 'Our members: people we have added', 'public' => 'Everyone: anyone on the internet'];
+const LEVEL_NAMES = ['private' => 'Only us', 'members' => 'Our members', 'public' => 'Everyone'];
+
+/** What each role is called on the site. The names on the left are what the database keeps. */
+const ROLES = ['keeper' => 'Manager', 'helper' => 'Helper', 'member' => 'Member'];
+
+/** Shows who can see one of a nation's items. */
+function seenBy(string $level): string
+{
+    return '<span class="tag seen-' . $level . '">Seen by: ' . LEVEL_NAMES[$level] . '</span>';
+}
+
+/** The three choices, all in view, so nobody has to open a list to see what is set. */
+function whoSees(string $name, string $label, string $value): string
+{
+    $out = '';
+    foreach (LEVELS as $level => $text) {
+        [$short, $long] = explode(': ', $text);
+        $out .= '<label class="tick"><input type="radio" name="' . $name . '" value="' . $level . '"' . ($level === $value ? ' checked' : '') . '> <span><strong>' . $short . '</strong><small>' . ucfirst($long) . '</small></span></label>';
+    }
+    return '<fieldset class="levels"><legend>' . e($label) . '</legend>' . $out . '</fieldset>';
+}
 
 // ---- Two-step sign-in (the standard 6-digit codes used by authenticator apps) ----
 

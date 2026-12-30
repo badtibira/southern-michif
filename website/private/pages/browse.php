@@ -17,13 +17,13 @@ function page_home(): array
                   (SELECT COUNT(*) FROM languages WHERE (owner_id IS NOT NULL OR official = 1) AND visibility = \'public\' AND hidden_by_admin = 0 AND (nation_id IS NULL OR nation_id NOT IN (SELECT id FROM nations WHERE practice = 1)) AND (owner_id IS NULL OR owner_id NOT IN (SELECT id FROM users WHERE practice = 1))) branches');
         $args = [];
         $words = value('SELECT COUNT(*) FROM words w JOIN languages l ON l.id = w.language_id WHERE w.draft = 0 AND ' . visible($args), $args);
-        $join = me() ? '<a class="cta" href="' . e(url('branch')) . '">Start a branch</a>' : '<a class="cta" href="' . e(url('signup')) . '">Create your profile</a>';
+        $join = me() ? '<a class="cta" href="' . e(url('branch')) . '">Start your own version</a>' : (config('signups', true) ? '<a class="cta" href="' . e(url('signup')) . '">Create your profile</a>' : '<a class="cta" href="' . e(url('login')) . '">Sign in</a>');
         return ['Search', '<section class="intro"><h1>Every tribe’s language, kept by the people who speak it.</h1>'
             . '<p class="lead">Look up a word, open a tribe’s section, or see what languages share.</p>' . $search . '</section>'
             . '<section class="sheet"><h2>In the database now</h2><dl class="counts"><div><dt><a href="' . e(url('nations')) . '">tribes and nations</a></dt><dd>' . number_format((int)$n['nations'])
-            . '</dd></div><div><dt>languages in the directory</dt><dd>' . number_format((int)$n['languages']) . '</dd></div><div><dt>branches people have made</dt><dd>' . number_format((int)$n['branches'])
+            . '</dd></div><div><dt>languages in the directory</dt><dd>' . number_format((int)$n['languages']) . '</dd></div><div><dt>versions people have made</dt><dd>' . number_format((int)$n['branches'])
             . '</dd></div><div><dt>words</dt><dd>' . number_format((int)$words) . '</dd></div></dl>'
-            . '<h2>Branch your own language</h2><p>Every tribe has its own section, with its languages under it. A branch goes under a tribe and is yours. You decide what goes in it, which languages belong under it, who can help, and whether anyone else can see it.</p><p>' . $join . '</p></section>', 'home'];
+            . '<h2>For a nation’s leaders</h2><p>A nation can keep its own words, recordings, stories and dates here, and choose who sees them. <a href="' . e(url('guide')) . '">Read the one-page guide</a>.</p><h2>Make your own version of a language</h2><p>Your family or town may say things its own way. Start your own version, and decide what goes in it, who can help and who can see it.</p><p>' . $join . '</p></section>', 'home'];
     }
 
     $key = wordKey($q);
@@ -108,7 +108,7 @@ function page_languages(): array
     foreach (array_slice($found, 0, 60) as $l) {
         $list .= '<tr><td>' . langLink($l) . '</td><td>' . e($l['family']) . '</td><td class="num">' . $l['words'] . '</td></tr>';
     }
-    return ['Languages', '<section class="sheet"><h1>Languages</h1><p>Plain names are the shared directory. Names with a person beside them are branches. <a href="' . e(url('missing')) . '">Tell us about a missing language</a>.</p>' . filterForm('languages', $q, 'Language, other name or family', $region ? ['region' => $region] : [])
+    return ['Languages', '<section class="sheet"><h1>Languages</h1><p>Plain names are the shared directory. Names with a person beside them are that person’s own version. <a href="' . e(url('missing')) . '">Tell us about a missing language</a>.</p>' . filterForm('languages', $q, 'Language, other name or family', $region ? ['region' => $region] : [])
         . '<p class="pager">' . implode('', $where) . '</p>'
         . ($list ? '<div class="scroll"><table><thead><tr><th>Language</th><th>Family</th><th class="num">Words</th></tr></thead><tbody>' . $list . '</tbody></table></div>' : '<p>No language matches “' . e($q) . '”.</p>')
         . pager('languages', array_filter(['q' => $q, 'region' => $region]), $at, count($found) > 60) . '</section>'];
@@ -138,22 +138,22 @@ function page_language(): array
     $at = max(1, (int)input('page'));
 
     $facts = array_filter([$l['family'] ? 'Family: ' . e($l['family']) : '', $l['iso_code'] ? 'Code: ' . e($l['iso_code']) : '']);
-    $out = '<section class="sheet"><h1>' . e($l['name']) . '</h1><p>' . ($l['handle'] ? 'A branch by ' . personLink($l) . '.' : ($l['official'] ? 'The nation’s own database.' : 'Part of the shared directory.'))
-        . ($l['visibility'] === 'private' ? ' <span class="tag">private</span>' : '') . ($l['hidden_by_admin'] ? ' <span class="tag">hidden by an admin</span>' : '') . ' ' . implode(' ', $facts) . '</p>';
+    $out = '<section class="sheet"><h1>' . e($l['name']) . '</h1><p>' . ($l['handle'] ? 'This version is kept by ' . personLink($l) . '.' : ($l['official'] ? 'The nation’s own word list.' : 'Part of the shared directory.'))
+        . ($l['official'] ? ' ' . seenBy($l['visibility']) : ($l['visibility'] === 'private' ? ' <span class="tag">private</span>' : '')) . ($l['hidden_by_admin'] ? ' <span class="tag">hidden by an admin</span>' : '') . ' ' . implode(' ', $facts) . '</p>';
     if ($l['nation_id']) {
-        $out .= '<p>In the section for ' . nationLink(row('SELECT id, name FROM nations WHERE id = ?', [$l['nation_id']])) . '.</p>';
+        $out .= '<p>Part of the pages of ' . nationLink(row('SELECT id, name FROM nations WHERE id = ?', [$l['nation_id']])) . '.</p>';
     }
     if ($l['branched_from']) {
         $args = [$l['branched_from']];
         $from = row('SELECT ' . LANG_COLUMNS . ' FROM languages l ' . LANG_JOINS . ' WHERE l.id = ? AND ' . visible($args), $args);
-        $out .= $from ? '<p>Branched from ' . langLink($from) . '.</p>' : '';
+        $out .= $from ? '<p>Started from ' . langLink($from) . '.</p>' : '';
     }
     $out .= languageDetails($l);
     $out .= $l['about'] ? '<p>' . nl2br(e($l['about'])) . '</p>' : '';
     $shared = isShared($l);
     $adding = $edit || ($shared && me());
     $out .= '<p class="actions">' . ($adding ? '<a class="cta" href="' . e(url('word', ['language' => $id])) . '">' . ($shared ? 'Suggest a word' : 'Add a word') . '</a> <a class="cta" href="' . e(url('addlist', ['language' => $id])) . '">' . ($shared ? 'Suggest a list' : 'Add a list') . '</a> ' : '')
-        . (me() ? '<a class="cta" href="' . e(url('branch', ['from' => $id] + ($l['nation_id'] ? ['nation' => $l['nation_id']] : []))) . '">Branch this language</a> ' : '<a class="cta" href="' . e(url('login')) . '">Sign in to branch this language</a> ')
+        . (me() ? '<a class="cta" href="' . e(url('branch', ['from' => $id] + ($l['nation_id'] ? ['nation' => $l['nation_id']] : []))) . '">Start your own version</a> ' : '')
         . ($manage ? '<a class="cta" href="' . e(url('settings', ['id' => $id])) . '">Settings</a>' : '') . '</p>';
 
     $nations = rows('SELECT n.* FROM nations n JOIN nation_languages nl ON nl.nation_id = n.id WHERE nl.language_id = ? AND ' . realNation('n.id') . ' ORDER BY n.name', [$id]);
@@ -169,13 +169,13 @@ function page_language(): array
     $total = (int)value('SELECT COUNT(*) FROM words WHERE language_id = ? AND draft = 0', [$id]);
     $out .= '<h2>Words (' . number_format($total) . ')</h2>';
     $words = rows('SELECT w.*, m.meaning, ' . WORD_CHECKS . ' FROM words w JOIN meanings m ON m.id = w.meaning_id WHERE w.language_id = ? AND w.draft = 0 ORDER BY w.by_sound, m.meaning, w.id LIMIT 100 OFFSET ' . (($at - 1) * 100), [$id]);
-    $out .= $shared ? '<p>Words people suggest here show only after a second person has checked them.</p>' : ($l['official'] ? '' : '<p>This is one person’s branch. Its words are their own work and nobody else has checked them.</p>');
+    $out .= $shared ? '<p>Words people suggest here show only after a second person has checked them.</p>' : ($l['official'] ? '' : '<p>This is one person’s own version. Its words are their own work and nobody else has checked them.</p>');
     $out .= $words ? (in_array(1, array_column($words, 'by_sound')) ? '<p>Words between slashes are written by sound, in the symbols linguists use. They are not the community’s own spelling.</p>' : '') . wordTable($words, false, $edit) . pager('language', ['id' => $id], $at, $total > $at * 100) : '<p>No words yet.' . ($shared ? ' Anyone with a profile can suggest the first one.' : '') . '</p>';
 
     $tree = tree($id, [$id], $manage);
     $out .= '<h2>Languages under this one</h2>' . ($tree ?: '<p>None placed here yet.</p>');
     if ($manage) {
-        $out .= form('derivative', ['id' => $id], field('child', 'Place a language under ' . $l['name'], '', 'list="languages" required', 'Start typing and pick from the list.') . languageList(), 'Place it here', 'short');
+        $out .= form('derivative', ['id' => $id], field('child', 'Add a language or dialect that belongs under ' . $l['name'], '', 'list="languages" required', 'Start typing and pick from the list.') . languageList(), 'Add it here', 'short');
     }
     $args = [$id];
     $placed = rows('SELECT ' . LANG_COLUMNS . ' FROM derivatives d JOIN languages l ON l.id = d.parent_id ' . LANG_JOINS . ' WHERE d.child_id = ? AND ' . visible($args) . ' ORDER BY l.name', $args);
@@ -185,7 +185,7 @@ function page_language(): array
     $args = [$id];
     $branches = rows('SELECT ' . LANG_COLUMNS . ' FROM languages l ' . LANG_JOINS . ' WHERE l.branched_from = ? AND ' . visible($args) . ' ORDER BY l.name, l.id', $args);
     if ($branches) {
-        $out .= '<h2>Branches people have made</h2><ul class="plain">' . implode('', array_map(fn($b) => '<li>' . langLink($b) . '</li>', $branches)) . '</ul>';
+        $out .= '<h2>Versions people have made</h2><ul class="plain">' . implode('', array_map(fn($b) => '<li>' . langLink($b) . '</li>', $branches)) . '</ul>';
     }
 
     $items = array_filter(rows('SELECT i.*, (SELECT COUNT(*) FROM culture_files f WHERE f.item_id = i.id) files FROM culture_items i WHERE i.language_id = ? AND i.hidden_by_admin = 0 AND ' . realNation('i.nation_id') . ' ORDER BY i.title LIMIT 500', [$id]),
@@ -224,18 +224,24 @@ function languageDetails(array $l): string
     if ($dialects = $lines('dialects')) {
         $out .= '<details><summary>Dialects on record (' . count($dialects) . ')</summary><p>' . e(implode('; ', $dialects)) . '</p></details>';
     }
-    if ($books = $lines('books')) {
+    if ($books = array_filter($lines('books'), fn($b) => knownBook($b) !== 'x')) {
         $out .= '<details><summary>Books and studies (' . count($books) . ')</summary><ul class="plain">' . implode('', array_map(fn($b) => '<li>' . e($b) . bookLinks($b) . '</li>', $books)) . '</ul></details>';
     }
     return $out;
 }
 
-/** Links under one citation: the work's own page or a library's where one is known, and always a search. */
-function bookLinks(string $citation): string
+/** What book-links.php has for one citation, or ''. */
+function knownBook(string $citation): string
 {
     static $known = null;
     $known ??= is_file(__DIR__ . '/book-links.php') ? require __DIR__ . '/book-links.php' : [];
-    [$ref, $kind, $to] = explode(' ', ($known[substr(md5(trim($citation)), 0, 12)] ?? '') . '  ');
+    return $known[substr(md5(trim($citation)), 0, 12)] ?? '';
+}
+
+/** Links under one citation: the work's own page or a library's where one is known, and always a search. */
+function bookLinks(string $citation): string
+{
+    [$ref, $kind, $to] = explode(' ', knownBook($citation) . '  ');
     $links = match ($kind) {
         'w' => [[$to, 'Open its page']],
         'g' => [['https://books.google.com/books?id=' . $to, 'Google Books']],

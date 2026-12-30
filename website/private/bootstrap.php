@@ -202,7 +202,7 @@ function posted(): bool
     }
     $sent = $_POST['token'] ?? '';
     if (!is_string($sent) || !hash_equals($_SESSION['token'], $sent)) {
-        stop('This form expired. Go back, reload the page and try again.', 403);
+        stop('This page was open too long. Go back, reload the page and try again.', 403);
     }
     return true;
 }
@@ -255,15 +255,17 @@ function visibleTo(array &$args): string
     if (!$me) {
         return "(l.visibility = 'public' AND l.hidden_by_admin = 0)";
     }
+    // A nation's own language: managers and helpers always, members when it is set to "Our members".
+    $ours = "l.nation_id IN (SELECT nation_id FROM nation_people WHERE user_id = ? AND role <> 'member') OR (l.visibility = 'members' AND l.nation_id IN (SELECT nation_id FROM nation_people WHERE user_id = ?))";
     if ($me['is_admin']) {
         // Admins see everything except what a nation keeps private.
-        $args[] = $me['id'];
-        return "(l.official = 0 OR l.visibility = 'public' OR l.nation_id IN (SELECT nation_id FROM nation_people WHERE user_id = ?))";
+        array_push($args, $me['id'], $me['id']);
+        return "(l.official = 0 OR l.visibility = 'public' OR $ours)";
     }
-    array_push($args, $me['id'], $me['id'], $me['id']);
+    array_push($args, $me['id'], $me['id'], $me['id'], $me['id']);
     return "((l.visibility = 'public' AND l.hidden_by_admin = 0) OR l.owner_id = ?
              OR l.id IN (SELECT language_id FROM language_editors WHERE user_id = ?)
-             OR (l.official = 1 AND l.nation_id IN (SELECT nation_id FROM nation_people WHERE user_id = ?)))";
+             OR (l.official = 1 AND ($ours)))";
 }
 
 function language(int $id): array

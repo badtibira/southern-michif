@@ -54,7 +54,7 @@ function eventWhen(array $v): string
 function eventList(array $events): string
 {
     return '<ul class="events">' . implode('', array_map(fn($v) => '<li><a href="' . e(url('event', ['id' => $v['id']])) . '">' . e($v['title']) . '</a> <span class="by">' . eventWhen($v)
-        . ($v['place'] ? ', ' . e($v['place']) : '') . '</span>' . ($v['nation'] ? '<small>' . e($v['nation']) . '</small>' : '') . ($v['visibility'] !== 'public' ? ' <span class="tag">' . ($v['nation_id'] ? $v['visibility'] : 'only you') . '</span>' : '') . '</li>', $events)) . '</ul>';
+        . ($v['place'] ? ', ' . e($v['place']) : '') . '</span>' . ($v['nation'] ? '<small>' . e($v['nation']) . '</small>' : '') . ($v['visibility'] !== 'public' ? ' <span class="tag">' . ($v['nation_id'] ? 'Seen by: ' . LEVEL_NAMES[$v['visibility']] : 'Only you') . '</span>' : '') . '</li>', $events)) . '</ul>';
 }
 
 /** Whose calendars this person may add to: "me", "site" or a nation's id. */
@@ -131,7 +131,7 @@ function page_event(): array
     }
     $who = $v['nation_id'] ? 'From ' . nationLink(['id' => $v['nation_id'], 'name' => $v['nation']]) : ($v['visibility'] === 'public' ? 'A site event' : 'Only you can see this');
     return [$v['title'], '<section class="sheet"><h1>' . e($v['title']) . '</h1><p>' . eventWhen($v) . ($v['yearly'] ? ', every year' : '') . '</p>' . ($v['place'] ? '<p>' . e($v['place']) . '</p>' : '') . '<p>' . $who
-        . ($v['nation_id'] ? ' <span class="tag">' . $v['visibility'] . '</span>' : '') . '</p>' . ($v['details'] ? '<p>' . nl2br(e($v['details'])) . '</p>' : '')
+        . ($v['nation_id'] ? ' ' . seenBy($v['visibility']) : '') . '</p>' . ($v['details'] ? '<p>' . nl2br(e($v['details'])) . '</p>' : '')
         . ($edit ? '<p><a class="cta" href="' . e(url('editevent', ['id' => $v['id']])) . '">Edit event</a></p>' . form('event', ['id' => $v['id']], '', 'Delete event', 'inline') : '')
         . '<p><a href="' . e(url('calendar', ['m' => substr($v['starts_on'], 0, 7)])) . '">Back to the calendar</a></p></section>'];
 }
@@ -151,7 +151,7 @@ function eventForm(?array $old): array
 {
     $choices = calendarChoices();
     $on = preg_match('/^\d{4}-\d\d-\d\d$/', input('on')) ? input('on') : date('Y-m-d');
-    $v = $old ?? ['title' => '', 'details' => '', 'place' => '', 'starts_on' => $on, 'ends_on' => '', 'start_time' => '', 'yearly' => 0, 'visibility' => 'members', 'nation_id' => null];
+    $v = $old ?? ['title' => '', 'details' => '', 'place' => '', 'starts_on' => $on, 'ends_on' => '', 'start_time' => '', 'yearly' => 0, 'visibility' => 'private', 'nation_id' => null];
     $whose = $old ? ($v['nation_id'] ?: ($v['visibility'] === 'public' ? 'site' : 'me')) : (isset($choices[input('nation')]) ? input('nation') : 'me');
     $error = '';
     if (posted()) {
@@ -190,5 +190,5 @@ function eventForm(?array $old): array
             . field('ends_on', 'Last day', $v['ends_on'], 'type="date"', 'Leave empty for one day.') . field('start_time', 'Start time', substr((string)$v['start_time'], 0, 5), 'type="time"', 'Leave empty for all day.')
             . choose('yearly', 'Repeats', ['0' => 'No', '1' => 'Every year on this date'], (string)$v['yearly']) . field('place', 'Where', $v['place'], 'maxlength="190"') . area('details', 'Details', (string)$v['details'])
             . choose('whose', 'Whose calendar?', $choices, (string)$whose)
-            . (array_filter(array_keys($choices), 'is_int') ? choose('visibility', 'For a nation’s event, who can see it?', LEVELS, $v['visibility']) : ''), 'Save event', 'short') . '</section>'];
+            . (array_filter(array_keys($choices), 'is_int') ? whoSees('visibility', 'For a nation’s event, who can see it?', $v['visibility']) : ''), 'Save event', 'short') . '</section>'];
 }
